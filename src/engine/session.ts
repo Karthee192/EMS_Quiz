@@ -1,6 +1,5 @@
 import { describeAction } from './describe'
 import { createInitialState, reduce } from './reducer'
-import { pauseTimer } from './timer'
 import type { GameAction, GameState, LogAction, LogEntry, Session } from './types'
 
 const SCORE_OVERRIDES: ReadonlySet<LogAction['type']> = new Set<LogAction['type']>(['SCORE_ADJUST', 'SCORE_SET'])
@@ -59,7 +58,7 @@ function rollBack(current: GameState, before: GameState, entry: LogEntry): GameS
   if (SCORE_OVERRIDES.has(entry.action.type)) return { ...current, scores: before.scores }
   // A clock that was running comes back paused, with the time it had when the step was
   // taken. Otherwise the seconds spent noticing the mistake would count against the team.
-  return { ...before, timer: pauseTimer(before.timer, entry.at) }
+  return reduce(before, { type: 'TIMER_PAUSE', at: entry.at })
 }
 
 export function dispatch(session: Session, action: GameAction, at: number): Session {

@@ -127,13 +127,13 @@ function describePhase({ round1 }: GameState, paused: boolean): string {
     case 'idle':
       return 'Ready. Open the question to start 30 seconds.'
     case 'solo_active':
-      return paused ? 'Solo attempt, clock paused.' : 'Solo attempt, 30 seconds.'
+      return paused ? 'Solo attempt paused. The question is hidden until you resume.' : 'Solo attempt, 30 seconds.'
     case 'solo_attempted':
       if (round1.soloFailure === 'incorrect') return 'Solo incorrect. Open Attempt 2 for the team.'
       if (round1.soloFailure === 'timeout') return 'Solo time ran out. Open Attempt 2, or grade a last-second answer.'
       return 'Grade the solo answer.'
     case 'rescue_active':
-      return paused ? 'Teammate rescue, clock paused.' : 'Teammate rescue, 10 seconds.'
+      return paused ? 'Teammate rescue paused. The question is hidden until you resume.' : 'Teammate rescue, 10 seconds.'
     case 'rescue_attempted':
       return 'Grade the rescue answer.'
     case 'resolved':

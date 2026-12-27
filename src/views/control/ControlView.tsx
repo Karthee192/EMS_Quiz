@@ -81,7 +81,7 @@ export default function ControlView() {
           )}
         </div>
         <div className="flex flex-col gap-5">
-          {state.round !== 1 && <TimerPanel timer={state.timer} dispatch={store.dispatch} />}
+          {state.round !== null && state.round !== 1 && <TimerPanel timer={state.timer} dispatch={store.dispatch} />}
           <ScorePanel scores={state.scores} dispatch={store.dispatch} />
           <LogPanel log={log} />
         </div>

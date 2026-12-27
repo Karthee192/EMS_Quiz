@@ -18,6 +18,9 @@ export default function StageView() {
   const countdown = useCountdown(timer)
   const onStage = isQuestionOnStage(state, Date.now())
   const question = onStage ? getQuestion(display.questionId) : undefined
+  // Round 1 has a clock only while a question is being played.
+  const showClock =
+    round === 1 ? countdown.status === 'running' || countdown.status === 'paused' : round !== null
   const slot = round === 1 && !round1.complete ? getRound1Slot(state) : undefined
 
   useEffect(() => {
@@ -40,8 +43,7 @@ export default function StageView() {
           <p>{EVENT_SUBTITLE}</p>
           <p>{describeProgress(state)}</p>
         </div>
-        {/* Round 1 has a clock only while a question is open. */}
-        {(round !== 1 || onStage) && <StageTimer {...countdown} durationMs={timer.durationMs} />}
+        {showClock && <StageTimer {...countdown} durationMs={timer.durationMs} />}
       </header>
 
       {question ? (

@@ -44,10 +44,10 @@ export function reduce(state: GameState, action: GameAction): GameState {
 
     // Pausing works in every round. Round 1 starts its clock only by opening a question.
     case 'TIMER_PAUSE':
-      return withTimer(state, pauseTimer(state.timer, action.at))
+      return followClock(state, withTimer(state, pauseTimer(state.timer, action.at)))
     case 'TIMER_START':
       if (state.round === 1 && state.timer.pausedRemainingMs === null) return state
-      return withTimer(state, startTimer(state.timer, action.at))
+      return followClock(state, withTimer(state, startTimer(state.timer, action.at)))
 
     case 'R1_OPEN_QUESTION':
     case 'R1_ATTEMPT_1':
@@ -164,6 +164,12 @@ function reduceManual(state: GameState, action: ManualAction): GameState {
     case 'TIMER_RESET':
       return withTimer(state, resetTimer(state.timer))
   }
+}
+
+/** In Round 1 the question is on stage only while the clock runs, so a pause hides it. */
+function followClock(before: GameState, after: GameState): GameState {
+  if (after === before || after.round !== 1) return after
+  return { ...after, display: { ...after.display, questionVisibleOnStage: after.timer.timerEndsAt !== null } }
 }
 
 /** Shows the question and starts a fresh clock, as one step. */

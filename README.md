@@ -76,8 +76,10 @@ tests/
 | 2 | Attempt 2: hides it and stops the clock | Rescue clock running |
 | C / X | Correct (+5) / Incorrect (0) | After Attempt 2 or a timeout |
 | N | Start Next Question | Resolved |
-| P | Pause / resume | Clock running or paused |
+| P | Pause (hides the question) / resume (shows it) | Clock running or paused |
 | U or Ctrl+Z | Undo | Any time there is a step to undo |
+
+The question is on stage exactly while the clock runs. There is nothing to show, hide, set or reset.
 
 Keys are ignored while typing in a box. Answers can be previewed on the console only.
 

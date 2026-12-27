@@ -140,6 +140,20 @@ describe('scoring paths', () => {
   })
 })
 
+describe('pause', () => {
+  it('hides the question until the clock runs again, in both attempts', () => {
+    const g = new Game().open().wait(1000).pause()
+    expect(g.visible).toBe(false)
+    expect(g.phase).toBe('solo_active')
+    g.wait(60_000).resume()
+    expect(g.visible).toBe(true)
+    expect(g.state.timer.timerEndsAt).toBe(g.now + 29_000)
+    g.attempt1().incorrect().rescue().pause()
+    expect(g.visible).toBe(false)
+    expect(g.resume().visible).toBe(true)
+  })
+})
+
 describe('guards', () => {
   it('allows only the right steps in each phase', () => {
     const all: Record<string, GameAction> = {
@@ -206,9 +220,10 @@ describe('undo', () => {
   it('brings the clock back paused with the time it had, and stays right through later undos', () => {
     const g = new Game().open().wait(8000).attempt1().wait(60_000).undo()
     expect(g.phase).toBe('solo_active')
-    expect(g.visible).toBe(true)
+    expect(g.visible).toBe(false)
     expect(g.state.timer).toMatchObject({ timerEndsAt: null, pausedRemainingMs: 22_000 })
     g.wait(5000).resume()
+    expect(g.visible).toBe(true)
     const endsAt = g.now + 22_000
     expect(g.state.timer.timerEndsAt).toBe(endsAt)
     g.send({ type: 'SCORE_ADJUST', team: 'B', delta: -4, reason: '' }).wait(1000).undo()
