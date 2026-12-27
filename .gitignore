@@ -1,0 +1,8 @@
+node_modules
+dist
+*.log
+
+# Question and answer images stay off GitHub, so the paper can't leak before the event.
+# `npm run placeholders` fills in stand-ins after a clone.
+public/questions/r*/*
+!public/questions/r*/.gitkeep
