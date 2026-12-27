@@ -1,10 +1,9 @@
 import { ROUND1_SLOTS } from '../engine/round1'
-import { getQuestion, imagePathsOf, imageUrl, questions } from './manifest'
+import { getQuestion, imagePathsOf, imageUrl, questions, referenceImagePath } from './manifest'
 
 export type ImageStatus = 'ok' | 'placeholder' | 'missing' | 'unreadable'
 
 export interface ImageCheck {
-  questionId: string
   path: string
   status: ImageStatus
 }
@@ -15,17 +14,22 @@ const PLACEHOLDER_MARK = 'EMS-QUIZ-PLACEHOLDER'
 export async function checkAllImages(): Promise<ImageCheck[]> {
   const unlisted = ROUND1_SLOTS.filter((slot) => !getQuestion(slot.questionId)).map(
     ({ questionId }): ImageCheck => ({
-      questionId,
       path: `${questionId} (not in manifest.json)`,
       status: 'missing',
     }),
   )
   const listed = await Promise.all(
     questions.flatMap((q) =>
-      imagePathsOf(q).map(async (path) => ({ questionId: q.id, path, status: await checkImage(path) })),
+      imagePathsOf(q).map(async (path) => ({ path, status: await checkImage(path) })),
     ),
   )
-  return [...unlisted, ...listed]
+  // Without a reference image the stage shows a title card, which counts as a placeholder.
+  const reference = await checkImage(referenceImagePath)
+  return [
+    { path: referenceImagePath, status: reference === 'missing' ? 'placeholder' : reference },
+    ...unlisted,
+    ...listed,
+  ]
 }
 
 async function checkImage(path: string): Promise<ImageStatus> {

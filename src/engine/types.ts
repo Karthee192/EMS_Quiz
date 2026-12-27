@@ -19,6 +19,8 @@ export interface DisplayState {
   questionId: QuestionId | null
   questionVisibleOnStage: boolean
   answerVisible: boolean
+  /** Off unless the operator asks for it. Opening or closing a question turns it off again. */
+  scoresVisible: boolean
 }
 
 /**
@@ -66,6 +68,7 @@ export type GameAction =
   | { type: 'QUESTION_SELECT'; questionId: QuestionId | null }
   | { type: 'QUESTION_SET_VISIBLE'; visible: boolean }
   | { type: 'ANSWER_SET_VISIBLE'; visible: boolean }
+  | { type: 'SCORES_SET_VISIBLE'; visible: boolean }
   | { type: 'TIMER_SET_DURATION'; durationMs: number }
   | { type: 'TIMER_START'; at: number }
   | { type: 'TIMER_PAUSE'; at: number }

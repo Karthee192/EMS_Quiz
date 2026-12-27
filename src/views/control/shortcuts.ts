@@ -11,6 +11,7 @@ export function matchShortcut(event: KeyboardEvent, state: GameState, at: number
   if (typing || event.repeat || event.altKey || event.shiftKey) return null
   if (event.ctrlKey || event.metaKey) return event.code === 'KeyZ' ? 'undo' : null
   if (event.code === 'KeyU') return 'undo'
+  if (event.code === 'KeyS') return { type: 'SCORES_SET_VISIBLE', visible: !state.display.scoresVisible }
   if (state.round !== 1) return null
 
   switch (event.code) {

@@ -10,6 +10,7 @@ import { QuestionPanel } from './QuestionPanel'
 import { Round1Panel } from './Round1Panel'
 import { RoundTabs } from './RoundTabs'
 import { ScorePanel } from './ScorePanel'
+import { StagePanel } from './StagePanel'
 import { TimerPanel } from './TimerPanel'
 
 const store = new ControlStore()
@@ -81,6 +82,7 @@ export default function ControlView() {
           )}
         </div>
         <div className="flex flex-col gap-5">
+          <StagePanel state={state} dispatch={store.dispatch} />
           {state.round !== null && state.round !== 1 && <TimerPanel timer={state.timer} dispatch={store.dispatch} />}
           <ScorePanel scores={state.scores} dispatch={store.dispatch} />
           <LogPanel log={log} />

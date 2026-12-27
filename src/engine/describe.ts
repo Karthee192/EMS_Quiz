@@ -19,6 +19,8 @@ export function describeAction(action: GameAction, before: GameState): string {
       return action.visible ? 'Showed question' : 'Hid question'
     case 'ANSWER_SET_VISIBLE':
       return action.visible ? 'Revealed answer' : 'Hid answer'
+    case 'SCORES_SET_VISIBLE':
+      return action.visible ? 'Showed scores' : 'Hid scores'
     case 'TIMER_SET_DURATION':
       return `Timer set to ${action.durationMs / 1000}s`
     case 'TIMER_START':

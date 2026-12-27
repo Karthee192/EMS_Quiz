@@ -77,7 +77,7 @@ describe('question display', () => {
       { type: 'ANSWER_SET_VISIBLE', visible: true },
       { type: 'QUESTION_SELECT', questionId: 'R1Q2' },
     ])
-    expect(s.state.display).toEqual({ questionId: 'R1Q2', questionVisibleOnStage: false, answerVisible: false })
+    expect(s.state.display).toEqual({ questionId: 'R1Q2', questionVisibleOnStage: false, answerVisible: false, scoresVisible: false })
   })
   it('refuses to reveal an answer while its question is hidden', () => {
     const s = run([{ type: 'QUESTION_SELECT', questionId: 'R1Q1' }])

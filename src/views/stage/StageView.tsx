@@ -1,11 +1,12 @@
-import { useEffect, useSyncExternalStore } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { QuestionImage } from '../../components/QuestionImage'
 import { useCountdown } from '../../components/useCountdown'
 import { EVENT_SUBTITLE, EVENT_TITLE } from '../../config'
 import { formatScore } from '../../engine/describe'
-import { getRound1Slot, isQuestionOnStage } from '../../engine/round1'
+import { getRound1Slot } from '../../engine/round1'
+import { getStageContent } from '../../engine/stage'
 import { TEAM_IDS, type GameState, type TeamId } from '../../engine/types'
-import { getQuestion } from '../../questions/manifest'
+import { getQuestion, imageUrl, referenceImagePath } from '../../questions/manifest'
 import { preloadRound } from '../../questions/preload'
 import { StageStore } from '../../store/stageStore'
 
@@ -16,8 +17,8 @@ export default function StageView() {
   const { round, round1, display, scores, timer } = state
   // Re-renders this view when the clock changes or runs out.
   const countdown = useCountdown(timer)
-  const onStage = isQuestionOnStage(state, Date.now())
-  const question = onStage ? getQuestion(display.questionId) : undefined
+  const content = getStageContent(state, Date.now())
+  const question = content === 'question' ? getQuestion(display.questionId) : undefined
   // Round 1 has a clock only while a question is being played.
   const showClock =
     round === 1 ? countdown.status === 'running' || countdown.status === 'paused' : round !== null
@@ -31,39 +32,67 @@ export default function StageView() {
   }, [round])
 
   return (
-    <main className="grid h-full cursor-none grid-rows-[19vh_minmax(0,1fr)_auto] overflow-hidden bg-white text-ink">
-      <header className="flex items-center gap-[3vw] px-[3vw]">
-        {slot && (
-          <p data-testid="slot" className="shrink-0 rounded-lg bg-caution px-[2vw] text-[13vh] leading-[1.15] font-bold">
-            {slot.label}
-          </p>
-        )}
-        <div className="min-w-0 flex-1 text-[clamp(1rem,2.8vh,3rem)] leading-tight">
-          <p className="font-semibold">{EVENT_TITLE}</p>
-          <p>{EVENT_SUBTITLE}</p>
-          <p>{describeProgress(state)}</p>
-        </div>
-        {showClock && <StageTimer {...countdown} durationMs={timer.durationMs} />}
-      </header>
-
-      {question ? (
-        <>
-          <section className="flex min-h-0 gap-[2vw] px-[3vw] pb-[2vh]">
-            <QuestionImage path={question.imagePath} label={question.id} className="h-full min-w-0 flex-1" />
-            {display.answerVisible && question.answerImagePath && (
-              <QuestionImage
-                path={question.answerImagePath}
-                label={`${question.id} answer`}
-                className="h-full min-w-0 flex-1 border-l-4 border-ink pl-[2vw]"
-              />
+    <main className="relative h-full cursor-none overflow-hidden bg-white text-ink">
+      <ReferenceImage hidden={content !== 'reference'} />
+      {content !== 'reference' && (
+        <div className="grid h-full grid-rows-[19vh_minmax(0,1fr)_auto]">
+          <header className="flex items-center gap-[3vw] px-[3vw]">
+            {slot && (
+              <p data-testid="slot" className="shrink-0 rounded-lg bg-caution px-[2vw] text-[13vh] leading-[1.15] font-bold">
+                {slot.label}
+              </p>
             )}
-          </section>
-          <Scoreboard scores={scores} activeTeam={slot?.team} size="strip" />
-        </>
-      ) : (
-        <Scoreboard scores={scores} activeTeam={slot?.team} size="full" />
+            <div className="min-w-0 flex-1 text-[clamp(1rem,2.8vh,3rem)] leading-tight">
+              <p className="font-semibold">{EVENT_TITLE}</p>
+              <p>{EVENT_SUBTITLE}</p>
+              <p>{describeProgress(state)}</p>
+            </div>
+            {showClock && <StageTimer {...countdown} durationMs={timer.durationMs} />}
+          </header>
+
+          {question ? (
+            <>
+              <section className="flex min-h-0 gap-[2vw] px-[3vw] pb-[2vh]">
+                <QuestionImage path={question.imagePath} label={question.id} className="h-full min-w-0 flex-1" />
+                {display.answerVisible && question.answerImagePath && (
+                  <QuestionImage
+                    path={question.answerImagePath}
+                    label={`${question.id} answer`}
+                    className="h-full min-w-0 flex-1 border-l-4 border-ink pl-[2vw]"
+                  />
+                )}
+              </section>
+              {display.scoresVisible && <Scoreboard scores={scores} activeTeam={slot?.team} size="strip" />}
+            </>
+          ) : (
+            content === 'scores' && <Scoreboard scores={scores} activeTeam={slot?.team} size="full" />
+          )}
+        </div>
       )}
     </main>
+  )
+}
+
+/** Stays mounted while covered, so it is there at once when a question ends. */
+function ReferenceImage({ hidden }: { hidden: boolean }) {
+  const [failed, setFailed] = useState(false)
+  const className = `absolute inset-0 h-full w-full ${hidden ? 'invisible' : ''}`
+  return failed ? (
+    <div
+      data-testid="reference"
+      className={`flex flex-col justify-center gap-[3vh] bg-ink px-[8vw] leading-tight text-white ${className}`}
+    >
+      <p className="text-[min(9vh,5vw)] font-bold text-balance">{EVENT_TITLE}</p>
+      <p className="text-[min(6vh,3.4vw)] text-caution">{EVENT_SUBTITLE}</p>
+    </div>
+  ) : (
+    <img
+      data-testid="reference"
+      src={imageUrl(referenceImagePath)}
+      alt=""
+      onError={() => setFailed(true)}
+      className={`object-contain ${className}`}
+    />
   )
 }
 

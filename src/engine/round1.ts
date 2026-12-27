@@ -1,4 +1,3 @@
-import { getTimerStatus } from './timer'
 import { TEAM_IDS, type GameState, type QuestionId, type TeamId } from './types'
 
 export const R1_SOLO_MS = 30_000
@@ -32,13 +31,4 @@ export function getRound1Slot(state: GameState): Round1Slot {
 export function isRound1Active(state: GameState): boolean {
   const { phase } = state.round1
   return state.round === 1 && (phase === 'solo_active' || phase === 'rescue_active')
-}
-
-/**
- * What the projector may show. In Round 1 the question goes at zero even if the console
- * hasn't reported the timeout yet, for example because its window is in the background.
- */
-export function isQuestionOnStage(state: GameState, now: number): boolean {
-  if (!state.display.questionVisibleOnStage) return false
-  return state.round !== 1 || getTimerStatus(state.timer, now) !== 'expired'
 }

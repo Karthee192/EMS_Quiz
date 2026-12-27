@@ -1,4 +1,5 @@
 {
+  "referenceImagePath": "questions/REF.png",
   "questions": [
     { "id": "R1Q1", "round": 1, "imagePath": "questions/r1/R1Q1.png", "answerImagePath": "questions/r1/R1Q1_A.png" },
     { "id": "R1Q2", "round": 1, "imagePath": "questions/r1/R1Q2.png", "answerImagePath": "questions/r1/R1Q2_A.png" },

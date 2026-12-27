@@ -26,7 +26,7 @@ export function ImageCheckPanel() {
     >
       <div className="min-w-0 flex-1">
         <p className="font-semibold">
-          {checks ? `${ready} of ${checks.length} question images ready` : 'Checking question images…'}
+          {checks ? `${ready} of ${checks.length} images ready` : 'Checking images…'}
         </p>
         {checks &&
           PROBLEMS.map(([status, label]) => {

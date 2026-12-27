@@ -3,7 +3,7 @@ import type { Session } from '../engine/types'
 const KEY = 'ems-quiz:session'
 const UNREADABLE_KEY = 'ems-quiz:session-unreadable'
 /** Raise this when the saved shape changes in a way old saves can't satisfy. */
-const VERSION = 2
+const VERSION = 3
 
 export type LoadResult =
   | { kind: 'loaded'; session: Session }

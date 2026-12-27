@@ -58,7 +58,10 @@ function rollBack(current: GameState, before: GameState, entry: LogEntry): GameS
   if (SCORE_OVERRIDES.has(entry.action.type)) return { ...current, scores: before.scores }
   // A clock that was running comes back paused, with the time it had when the step was
   // taken. Otherwise the seconds spent noticing the mistake would count against the team.
-  return reduce(before, { type: 'TIMER_PAUSE', at: entry.at })
+  const restored = reduce(before, { type: 'TIMER_PAUSE', at: entry.at })
+  // If the audience is looking at the scores, they should see them corrected, not vanish.
+  const { scoresVisible } = current.display
+  return { ...restored, display: { ...restored.display, scoresVisible } }
 }
 
 export function dispatch(session: Session, action: GameAction, at: number): Session {

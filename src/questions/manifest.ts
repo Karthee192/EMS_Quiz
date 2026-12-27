@@ -32,6 +32,9 @@ export function parseManifest(input: unknown): QuestionEntry[] {
 
 export const questions = parseManifest(data)
 
+/** Fills the stage whenever no question or scoreboard is on it. */
+export const referenceImagePath = data.referenceImagePath
+
 const byId = new Map(questions.map((q) => [q.id, q]))
 
 export const getQuestion = (id: QuestionId | null) => (id === null ? undefined : byId.get(id))

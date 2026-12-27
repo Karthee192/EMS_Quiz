@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { canDispatch } from '../src/engine/reducer'
-import { getRound1Slot, isQuestionOnStage, ROUND1_SLOTS } from '../src/engine/round1'
+import { getRound1Slot, ROUND1_SLOTS } from '../src/engine/round1'
 import { createSession, dispatch, replayStates, undo } from '../src/engine/session'
+import { getStageContent } from '../src/engine/stage'
 import type { GameAction, Session } from '../src/engine/types'
 import { getQuestion } from '../src/questions/manifest'
 
@@ -21,6 +22,9 @@ class Game {
   }
   get visible() {
     return this.state.display.questionVisibleOnStage
+  }
+  get onStage() {
+    return getStageContent(this.state, this.now)
   }
   wait(ms: number) {
     this.now += ms
@@ -44,6 +48,7 @@ class Game {
   resume = () => this.send({ type: 'TIMER_START', at: this.now })
   correct = () => this.send({ type: 'R1_GRADE', correct: true })
   incorrect = () => this.send({ type: 'R1_GRADE', correct: false })
+  scores = (visible: boolean) => this.send({ type: 'SCORES_SET_VISIBLE', visible })
   next = () => this.send({ type: 'R1_NEXT_QUESTION' })
 }
 
@@ -122,7 +127,7 @@ describe('scoring paths', () => {
     const g = new Game().open().wait(29_999).timeout()
     expect(g.phase).toBe('solo_active')
     g.wait(1)
-    expect(isQuestionOnStage(g.state, g.now)).toBe(false)
+    expect(g.onStage).toBe('reference')
     g.timeout()
     expect(g.phase).toBe('solo_attempted')
     expect(g.visible).toBe(false)
@@ -137,6 +142,37 @@ describe('scoring paths', () => {
 
   it('still lets a last-second solo answer be graded after the timeout', () => {
     expect(new Game().open().wait(30_000).timeout().correct().state.scores.A).toBe(10)
+  })
+})
+
+describe('what the stage shows', () => {
+  it('is the reference image whenever no question is open', () => {
+    const g = new Game()
+    expect(g.onStage).toBe('reference')
+    expect(g.open().onStage).toBe('question')
+    expect(g.pause().onStage).toBe('reference')
+    expect(g.resume().onStage).toBe('question')
+    expect(g.wait(30_000).onStage).toBe('reference')
+    expect(g.timeout().onStage).toBe('reference')
+    expect(g.rescue().onStage).toBe('question')
+    expect(g.attempt2().correct().next().onStage).toBe('reference')
+  })
+
+  it('is the scoreboard only when asked, until the next question opens', () => {
+    const g = new Game().open().attempt1().correct()
+    expect(g.scores(true).onStage).toBe('scores')
+    expect(g.next().onStage).toBe('reference')
+    g.scores(true).open()
+    expect(g.onStage).toBe('question')
+    expect(g.state.display.scoresVisible).toBe(false)
+    expect(g.scores(true).onStage).toBe('question')
+    expect(g.attempt1().onStage).toBe('reference')
+  })
+
+  it('keeps showing the scores while a wrong grade is undone', () => {
+    const g = new Game().open().attempt1().correct().scores(true).undo()
+    expect(g.state.scores.A).toBe(0)
+    expect(g.onStage).toBe('scores')
   })
 })
 

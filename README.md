@@ -7,6 +7,8 @@ Local-first quiz system for the Prof. Bartholomeusz Memorial Trophy Mathematics 
 Needs [Node.js](https://nodejs.org) 22.12 or newer. Only `npm install` uses the internet, once.
 
 ```
+git clone <repository address>
+cd ems-quiz
 npm install
 npm run event
 ```
@@ -23,9 +25,17 @@ saved scores belong to that exact address. Don't use a private window, which for
 | `npm run event` | Build and serve the finished app. Use this on the day. |
 | `npm run dev` | Development, with live reload |
 | `npm test` | Engine tests |
-| `npm run placeholders` | Create stand-ins for images that don't exist yet. Never overwrites a file. |
+| `npm run placeholders` | Create stand-ins for question images that don't exist yet. Runs by itself before `dev` and `event`, and never overwrites a file. |
+
+## Reference image
+
+Save it as `public/questions/REF.png`, ideally 1920 x 1080. To use another name or format, change
+`referenceImagePath` in `src/data/manifest.json`. Until the file exists, the stage shows a title card.
 
 ## Add real questions
+
+**Question and answer images are never committed.** Git ignores everything in `public/questions/r1`,
+`r2` and `r3`, so the questions can't leak through the repository. Copy them to the event laptop by hand.
 
 Copy the images over the placeholders in `public/questions/r1/`, keeping the names. For new questions,
 also add an entry to `src/data/manifest.json`. Then restart `npm run event`, because images are copied
@@ -37,11 +47,12 @@ at build time, and check that the console's image check lists nothing as missing
 public/questions/r1|r2|r3/   Question images, named by id
 scripts/make-placeholders.mjs
 src/
-  data/manifest.json         Question id -> round, image, optional answer image and meta
+  data/manifest.json         Reference image, and question id -> round, image, optional answer image and meta
   engine/                    Pure game logic. No React, no browser storage.
     types.ts                 State, actions, log
     reducer.ts               Every state transition, score and clock change
     round1.ts                Round 1 turn order, times, points and lookups
+    stage.ts                 What the projector shows
     session.ts               Append-only log, undo, replay
     describe.ts              Wording for log entries
     timer.ts                 Countdown maths, derived from timerEndsAt
@@ -64,6 +75,16 @@ tests/
 - Undoing a score override changes only the score. Undoing a Round 1 step restores the phase, points
   and stage together. A clock that was running comes back paused, with the time it had at that step.
 - Undoing after a timeout takes back the opening, so the question can be opened again with full time.
+
+## What the stage shows
+
+One of three things, decided in `src/engine/stage.ts`:
+
+1. **The question**, while its clock runs.
+2. **The scores**, when the operator presses **Show scores** (S). During a question they appear as a
+   strip underneath it. They turn off again whenever a question opens or closes.
+3. **The reference image** at all other times: before and between questions, after a timeout, during a
+   pause, and when a round ends.
 
 ## Round 1
 

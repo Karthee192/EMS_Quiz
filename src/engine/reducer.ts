@@ -42,6 +42,10 @@ export function reduce(state: GameState, action: GameAction): GameState {
     case 'SCORE_SET':
       return withScore(state, action.team, action.value)
 
+    case 'SCORES_SET_VISIBLE':
+      if (state.display.scoresVisible === action.visible) return state
+      return { ...state, display: { ...state.display, scoresVisible: action.visible } }
+
     // Pausing works in every round. Round 1 starts its clock only by opening a question.
     case 'TIMER_PAUSE':
       return followClock(state, withTimer(state, pauseTimer(state.timer, action.at)))
@@ -151,8 +155,8 @@ function reduceManual(state: GameState, action: ManualAction): GameState {
 
     case 'QUESTION_SET_VISIBLE':
       if (display.questionId === null || display.questionVisibleOnStage === action.visible) return state
-      // Hiding the question also hides its answer, so showing it again can't leak the answer.
-      return { ...state, display: { ...display, questionVisibleOnStage: action.visible, answerVisible: false } }
+      // The answer always starts hidden, so showing the question again can't leak it.
+      return { ...state, display: { ...hiddenQuestion(display.questionId), questionVisibleOnStage: action.visible } }
 
     case 'ANSWER_SET_VISIBLE':
       if (!display.questionVisibleOnStage || display.answerVisible === action.visible) return state
@@ -176,7 +180,7 @@ function followClock(before: GameState, after: GameState): GameState {
 function openQuestion(state: GameState, phase: Round1State['phase'], durationMs: number, at: number): GameState {
   return {
     ...withRound1(state, { phase }),
-    display: { ...state.display, questionVisibleOnStage: true },
+    display: { ...state.display, questionVisibleOnStage: true, scoresVisible: false },
     timer: startTimer(createTimer(durationMs), at),
   }
 }
@@ -185,13 +189,13 @@ function openQuestion(state: GameState, phase: Round1State['phase'], durationMs:
 function closeQuestion(state: GameState, patch: Partial<Round1State>): GameState {
   return {
     ...withRound1(state, patch),
-    display: { ...state.display, questionVisibleOnStage: false },
+    display: hiddenQuestion(state.display.questionId),
     timer: createTimer(state.timer.durationMs),
   }
 }
 
 function hiddenQuestion(questionId: string | null): DisplayState {
-  return { questionId, questionVisibleOnStage: false, answerVisible: false }
+  return { questionId, questionVisibleOnStage: false, answerVisible: false, scoresVisible: false }
 }
 
 function withRound1(state: GameState, patch: Partial<Round1State>): GameState {
