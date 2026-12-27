@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { TEAM_IDS, type GameAction, type GameState, type TeamId } from '../../engine/types'
-import { formatScore } from '../../store/describe'
+import { formatScore } from '../../engine/describe'
 
 interface Props {
   scores: GameState['scores']

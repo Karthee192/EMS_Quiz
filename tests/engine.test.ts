@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createSession, dispatch, getUndoTarget, replay, undo } from '../src/engine/session'
+import { createSession, dispatch, getUndoTarget, replayStates, undo } from '../src/engine/session'
 import { formatClock, getRemainingMs, getTimerStatus } from '../src/engine/timer'
 import type { GameAction, Session } from '../src/engine/types'
 import { parseManifest } from '../src/questions/manifest'
@@ -36,7 +36,7 @@ describe('undo', () => {
   it('leaves the running timer and the stage as they are', () => {
     const s = run([
       add('A', 5),
-      { type: 'ROUND_ENTER', round: 1 },
+      { type: 'ROUND_ENTER', round: 2 },
       { type: 'QUESTION_SELECT', questionId: 'R1Q1' },
       { type: 'QUESTION_SET_VISIBLE', visible: true },
       { type: 'TIMER_START', at: T0 },
@@ -46,7 +46,7 @@ describe('undo', () => {
   })
   it('gives a log that replays to the exact same state', () => {
     const s = run([add('C', 9), { type: 'TIMER_START', at: T0 }], undo(run([add('A', 5), add('B', 1)]), T0))
-    expect(replay(s.log)).toEqual(s.state)
+    expect(replayStates(s.log).at(-1)).toEqual(s.state)
   })
 })
 
@@ -71,13 +71,13 @@ describe('timer', () => {
 describe('question display', () => {
   it('never carries an answer reveal over to another question', () => {
     const s = run([
-      { type: 'ROUND_ENTER', round: 1 },
+      { type: 'ROUND_ENTER', round: 2 },
       { type: 'QUESTION_SELECT', questionId: 'R1Q1' },
       { type: 'QUESTION_SET_VISIBLE', visible: true },
       { type: 'ANSWER_SET_VISIBLE', visible: true },
       { type: 'QUESTION_SELECT', questionId: 'R1Q2' },
     ])
-    expect(s.state.display).toEqual({ questionId: 'R1Q2', questionVisible: false, answerVisible: false })
+    expect(s.state.display).toEqual({ questionId: 'R1Q2', questionVisibleOnStage: false, answerVisible: false })
   })
   it('refuses to reveal an answer while its question is hidden', () => {
     const s = run([{ type: 'QUESTION_SELECT', questionId: 'R1Q1' }])
@@ -88,8 +88,8 @@ describe('question display', () => {
 describe('data', () => {
   it('CSV shows running totals and quotes awkward text', () => {
     const lines = toCsv(undo(run([add('A', 5), add('B', -3, 'late, "judge" call')]), T0)).trim().split('\r\n')
-    expect(lines[2]).toMatch(/,SCORE_ADJUST,B,-3,"late, ""judge"" call",yes,5,-3,0,0$/)
-    expect(lines[3]).toMatch(/,UNDO #2,,,,,5,0,0,0$/)
+    expect(lines[2]).toMatch(/,SCORE_ADJUST,Team B −3,"late, ""judge"" call",yes,0,-3,0,0,5,-3,0,0$/)
+    expect(lines[3]).toMatch(/,UNDO,Undid #2: Team B −3,,,0,3,0,0,5,0,0,0$/)
   })
   it('manifest errors name the entry', () => {
     const q = { id: 'R1Q1', round: 1, imagePath: 'x.png' }

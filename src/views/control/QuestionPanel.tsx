@@ -1,6 +1,6 @@
-import { QuestionImage } from '../../components/QuestionImage'
-import { ROUND_IDS, type GameAction, type GameState } from '../../engine/types'
+import type { GameAction, GameState } from '../../engine/types'
 import { getQuestion, getRoundQuestions } from '../../questions/manifest'
+import { Preview } from './Preview'
 
 interface Props {
   state: GameState
@@ -14,22 +14,9 @@ export function QuestionPanel({ state, dispatch }: Props) {
 
   return (
     <section className="rounded-lg bg-panel p-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <h2 className="mr-auto font-semibold">Questions</h2>
-        {ROUND_IDS.map((id) => (
-          <button
-            key={id}
-            aria-pressed={round === id}
-            onClick={() => dispatch({ type: 'ROUND_ENTER', round: id })}
-            className={`btn ${round === id ? 'btn-selected' : ''}`}
-          >
-            Round {id}
-          </button>
-        ))}
-      </div>
-
+      <h2 className="font-semibold">Questions</h2>
       {round === null ? (
-        <p className="mt-4 text-quiet">Choose a round to load its questions.</p>
+        <p className="mt-4 text-quiet">Choose a round above to load its questions.</p>
       ) : roundQuestions.length === 0 ? (
         <p className="mt-4 text-quiet">Round {round} has no questions in manifest.json yet.</p>
       ) : (
@@ -52,14 +39,14 @@ export function QuestionPanel({ state, dispatch }: Props) {
           <div className="mt-4 flex flex-wrap items-center gap-2">
             <button
               className="btn btn-primary"
-              onClick={() => dispatch({ type: 'QUESTION_SET_VISIBLE', visible: !display.questionVisible })}
+              onClick={() => dispatch({ type: 'QUESTION_SET_VISIBLE', visible: !display.questionVisibleOnStage })}
             >
-              {display.questionVisible ? 'Hide question from stage' : 'Show question on stage'}
+              {display.questionVisibleOnStage ? 'Hide question from stage' : 'Show question on stage'}
             </button>
             {question.answerImagePath && (
               <button
                 className="btn"
-                disabled={!display.questionVisible}
+                disabled={!display.questionVisibleOnStage}
                 onClick={() => dispatch({ type: 'ANSWER_SET_VISIBLE', visible: !display.answerVisible })}
               >
                 {display.answerVisible ? 'Hide answer from stage' : 'Reveal answer on stage'}
@@ -67,7 +54,7 @@ export function QuestionPanel({ state, dispatch }: Props) {
             )}
           </div>
           <div className="mt-4 grid gap-4 xl:grid-cols-2">
-            <Preview path={question.imagePath} label={question.id} live={display.questionVisible} />
+            <Preview path={question.imagePath} label={question.id} live={display.questionVisibleOnStage} />
             {question.answerImagePath && (
               <Preview path={question.answerImagePath} label={`${question.id} answer`} live={display.answerVisible} />
             )}
@@ -75,16 +62,5 @@ export function QuestionPanel({ state, dispatch }: Props) {
         </>
       )}
     </section>
-  )
-}
-
-function Preview({ path, label, live }: { path: string; label: string; live: boolean }) {
-  return (
-    <figure>
-      <QuestionImage path={path} label={label} className="aspect-video w-full rounded-md" />
-      <figcaption className={`mt-1 text-sm ${live ? 'font-semibold text-caution' : 'text-quiet'}`}>
-        {label}: {live ? 'on stage now' : 'only you can see this'}
-      </figcaption>
-    </figure>
   )
 }

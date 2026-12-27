@@ -2,11 +2,13 @@ import { useEffect, useSyncExternalStore } from 'react'
 import { getUndoTarget } from '../../engine/session'
 import { preloadRound } from '../../questions/preload'
 import { ControlStore } from '../../store/controlStore'
-import { describeAction } from '../../store/describe'
 import { downloadSession } from '../../store/export'
 import { ImageCheckPanel } from './ImageCheckPanel'
 import { LogPanel } from './LogPanel'
+import { matchShortcut } from './shortcuts'
 import { QuestionPanel } from './QuestionPanel'
+import { Round1Panel } from './Round1Panel'
+import { RoundTabs } from './RoundTabs'
 import { ScorePanel } from './ScorePanel'
 import { TimerPanel } from './TimerPanel'
 
@@ -27,6 +29,19 @@ export default function ControlView() {
     if (state.round !== null) void preloadRound(state.round)
   }, [state.round])
 
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const { state } = store.getSnapshot().session
+      const command = matchShortcut(event, state, Date.now())
+      if (!command) return
+      event.preventDefault()
+      if (command === 'undo') store.undo()
+      else store.dispatch(command)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
+
   if (ownership === 'pending') return <div className="h-full bg-ink" />
   if (ownership === 'blocked') return <BlockedNotice onTakeOver={store.takeOver} />
 
@@ -41,7 +56,7 @@ export default function ControlView() {
       <header className="flex flex-wrap items-center gap-2 border-b border-edge px-5 py-3">
         <h1 className="mr-auto text-lg font-semibold">Operator console</h1>
         <button className="btn btn-primary" disabled={!undoTarget} onClick={store.undo}>
-          {undoTarget ? `Undo: ${describeAction(undoTarget.action)}` : 'Nothing to undo'}
+          {undoTarget ? `Undo: ${undoTarget.summary}` : 'Nothing to undo'} <kbd>U</kbd>
         </button>
         <button className="btn" onClick={() => window.open('/stage', 'ems-quiz-stage', 'popup,width=1280,height=720')}>
           Open stage window
@@ -57,9 +72,16 @@ export default function ControlView() {
       <ImageCheckPanel />
 
       <main className="grid gap-5 p-5 lg:grid-cols-[minmax(0,3fr)_minmax(22rem,2fr)]">
-        <QuestionPanel state={state} dispatch={store.dispatch} />
         <div className="flex flex-col gap-5">
-          <TimerPanel timer={state.timer} dispatch={store.dispatch} />
+          <RoundTabs state={state} dispatch={store.dispatch} />
+          {state.round === 1 ? (
+            <Round1Panel state={state} dispatch={store.dispatch} />
+          ) : (
+            <QuestionPanel state={state} dispatch={store.dispatch} />
+          )}
+        </div>
+        <div className="flex flex-col gap-5">
+          {state.round !== 1 && <TimerPanel timer={state.timer} dispatch={store.dispatch} />}
           <ScorePanel scores={state.scores} dispatch={store.dispatch} />
           <LogPanel log={log} />
         </div>

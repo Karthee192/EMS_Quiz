@@ -2,19 +2,23 @@ import { useEffect, useSyncExternalStore } from 'react'
 import { QuestionImage } from '../../components/QuestionImage'
 import { useCountdown } from '../../components/useCountdown'
 import { EVENT_SUBTITLE, EVENT_TITLE } from '../../config'
-import { TEAM_IDS, type GameState, type TimerState } from '../../engine/types'
+import { formatScore } from '../../engine/describe'
+import { getRound1Slot, isQuestionOnStage } from '../../engine/round1'
+import { TEAM_IDS, type GameState, type TeamId } from '../../engine/types'
 import { getQuestion } from '../../questions/manifest'
 import { preloadRound } from '../../questions/preload'
-import { formatScore } from '../../store/describe'
 import { StageStore } from '../../store/stageStore'
 
 const store = new StageStore()
-const URGENT_MS = 10_000
 
 export default function StageView() {
   const state = useSyncExternalStore(store.subscribe, store.getSnapshot)
-  const { round, display, scores, timer } = state
-  const question = display.questionVisible ? getQuestion(display.questionId) : undefined
+  const { round, round1, display, scores, timer } = state
+  // Re-renders this view when the clock changes or runs out.
+  const countdown = useCountdown(timer)
+  const onStage = isQuestionOnStage(state, Date.now())
+  const question = onStage ? getQuestion(display.questionId) : undefined
+  const slot = round === 1 && !round1.complete ? getRound1Slot(state) : undefined
 
   useEffect(() => {
     document.title = 'Stage | Mathematics Quiz'
@@ -24,13 +28,20 @@ export default function StageView() {
   }, [round])
 
   return (
-    <main className="grid h-full cursor-none grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden bg-white text-ink">
-      <header className="flex items-center justify-between gap-[4vw] px-[3vw] py-[1.5vh]">
-        <div className="text-[clamp(1rem,2.6vh,3rem)] leading-tight">
+    <main className="grid h-full cursor-none grid-rows-[19vh_minmax(0,1fr)_auto] overflow-hidden bg-white text-ink">
+      <header className="flex items-center gap-[3vw] px-[3vw]">
+        {slot && (
+          <p data-testid="slot" className="shrink-0 rounded-lg bg-caution px-[2vw] text-[13vh] leading-[1.15] font-bold">
+            {slot.label}
+          </p>
+        )}
+        <div className="min-w-0 flex-1 text-[clamp(1rem,2.8vh,3rem)] leading-tight">
           <p className="font-semibold">{EVENT_TITLE}</p>
-          <p>{[EVENT_SUBTITLE, round && `Round ${round}`, question?.id].filter(Boolean).join(' · ')}</p>
+          <p>{EVENT_SUBTITLE}</p>
+          <p>{describeProgress(state)}</p>
         </div>
-        <StageTimer timer={timer} />
+        {/* Round 1 has a clock only while a question is open. */}
+        {(round !== 1 || onStage) && <StageTimer {...countdown} durationMs={timer.durationMs} />}
       </header>
 
       {question ? (
@@ -45,18 +56,28 @@ export default function StageView() {
               />
             )}
           </section>
-          <Scoreboard scores={scores} size="strip" />
+          <Scoreboard scores={scores} activeTeam={slot?.team} size="strip" />
         </>
       ) : (
-        <Scoreboard scores={scores} size="full" />
+        <Scoreboard scores={scores} activeTeam={slot?.team} size="full" />
       )}
     </main>
   )
 }
 
-function StageTimer({ timer }: { timer: TimerState }) {
-  const { clock, remainingMs, status } = useCountdown(timer)
-  const urgent = status === 'expired' || (status !== 'idle' && remainingMs <= URGENT_MS)
+function describeProgress({ round, round1 }: GameState): string {
+  if (round === null) return ''
+  if (round !== 1) return `Round ${round}`
+  if (round1.complete) return 'Round 1 complete'
+  const rescue = round1.phase === 'rescue_active' || round1.phase === 'rescue_attempted'
+  return `Round 1 · Question ${round1.questionIndex + 1} of 16${rescue ? ' · Teammate rescue' : ''}`
+}
+
+type TimerProps = ReturnType<typeof useCountdown> & { durationMs: number }
+
+function StageTimer({ clock, remainingMs, status, durationMs }: TimerProps) {
+  // The last third, up to 10 seconds, so a 10-second rescue doesn't start out red.
+  const urgent = status !== 'idle' && remainingMs <= Math.min(10_000, durationMs / 3)
   return (
     <p
       data-testid="timer"
@@ -69,24 +90,36 @@ function StageTimer({ timer }: { timer: TimerState }) {
   )
 }
 
-function Scoreboard({ scores, size }: { scores: GameState['scores']; size: 'strip' | 'full' }) {
+interface ScoreboardProps {
+  scores: GameState['scores']
+  activeTeam: TeamId | undefined
+  size: 'strip' | 'full'
+}
+
+function Scoreboard({ scores, activeTeam, size }: ScoreboardProps) {
   const full = size === 'full'
   return (
-    <ol className={`grid grid-cols-4 divide-x divide-edge bg-ink text-white ${full ? 'row-span-2' : ''}`}>
-      {TEAM_IDS.map((team) => (
-        <li
-          key={team}
-          data-testid={`score-${team}`}
-          className={`flex min-w-0 items-center justify-center font-bold ${
-            full ? 'flex-col gap-[2vh]' : 'gap-[1.5vw] py-[1.2vh]'
-          }`}
-        >
-          <span className={`text-caution ${full ? 'text-[10vh]' : 'text-[6vh]'} leading-none`}>{team}</span>
-          <span className={`tabular-nums ${full ? 'text-[min(24vh,9vw)]' : 'text-[8vh]'} leading-none`}>
-            {formatScore(scores[team])}
-          </span>
-        </li>
-      ))}
+    <ol className={`grid grid-cols-4 divide-x divide-edge ${full ? 'row-span-2' : ''}`}>
+      {TEAM_IDS.map((team) => {
+        const active = team === activeTeam
+        return (
+          <li
+            key={team}
+            data-testid={`score-${team}`}
+            aria-current={active || undefined}
+            className={`flex min-w-0 items-center justify-center font-bold ${
+              active ? 'bg-caution text-ink' : 'bg-ink text-white'
+            } ${full ? 'flex-col gap-[2vh]' : 'gap-[1.5vw] py-[1.2vh]'}`}
+          >
+            <span className={`${active ? '' : 'text-caution'} ${full ? 'text-[10vh]' : 'text-[6vh]'} leading-none`}>
+              {team}
+            </span>
+            <span className={`tabular-nums ${full ? 'text-[min(24vh,9vw)]' : 'text-[8vh]'} leading-none`}>
+              {formatScore(scores[team])}
+            </span>
+          </li>
+        )
+      })}
     </ol>
   )
 }

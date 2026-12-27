@@ -1,13 +1,22 @@
+import { describeAction } from './describe'
 import { createInitialState, reduce } from './reducer'
+import { pauseTimer } from './timer'
 import type { GameAction, GameState, LogAction, LogEntry, Session } from './types'
 
+const SCORE_OVERRIDES: ReadonlySet<LogAction['type']> = new Set<LogAction['type']>(['SCORE_ADJUST', 'SCORE_SET'])
+
 /**
- * Undo only targets scoring. Timer and show/hide actions have their own direct
- * controls, and a score correction must not rewind the clock or flip the projector.
+ * Deliberate steps that Undo can take back, newest first. Pause, resume and show/hide have
+ * their own buttons. A timeout isn't a decision, so undoing past one takes back the opening.
  */
 const UNDOABLE: ReadonlySet<LogAction['type']> = new Set<LogAction['type']>([
-  'SCORE_ADJUST',
-  'SCORE_SET',
+  ...SCORE_OVERRIDES,
+  'R1_OPEN_QUESTION',
+  'R1_ATTEMPT_1',
+  'R1_OPEN_RESCUE',
+  'R1_ATTEMPT_2',
+  'R1_GRADE',
+  'R1_NEXT_QUESTION',
 ])
 
 export function createSession(startedAt: number): Session {
@@ -25,29 +34,48 @@ export function getUndoTarget(log: LogEntry[]): LogEntry | undefined {
   return log.findLast((e) => UNDOABLE.has(e.action.type) && !undone.has(e.seq))
 }
 
-/** Rebuilds the state from nothing but the log, leaving out undone entries. */
-export function replay(log: LogEntry[]): GameState {
-  const undone = getUndoneSeqs(log)
+/** Rebuilds the game from nothing but the log: the state after each entry, in order. */
+export function replayStates(log: LogEntry[]): GameState[] {
+  const states: GameState[] = []
+  const before = new Map<number, { state: GameState; entry: LogEntry }>()
   let state = createInitialState()
-  for (const { seq, action } of log) {
-    if (action.type !== 'UNDO' && !undone.has(seq)) state = reduce(state, action)
+  for (const entry of log) {
+    const { action } = entry
+    if (action.type === 'UNDO') {
+      const target = before.get(action.targetSeq)
+      if (target) state = rollBack(state, target.state, target.entry)
+    } else {
+      before.set(entry.seq, { state, entry })
+      state = reduce(state, action)
+    }
+    states.push(state)
   }
-  return state
+  return states
+}
+
+/** Undo runs newest first, so every other undoable step after `entry` is already undone. */
+function rollBack(current: GameState, before: GameState, entry: LogEntry): GameState {
+  // Correcting a score must not disturb a question that is being played.
+  if (SCORE_OVERRIDES.has(entry.action.type)) return { ...current, scores: before.scores }
+  // A clock that was running comes back paused, with the time it had when the step was
+  // taken. Otherwise the seconds spent noticing the mistake would count against the team.
+  return { ...before, timer: pauseTimer(before.timer, entry.at) }
 }
 
 export function dispatch(session: Session, action: GameAction, at: number): Session {
   const state = reduce(session.state, action)
   if (state === session.state) return session
-  return { ...session, state, log: append(session.log, action, at) }
+  return { ...session, state, log: append(session.log, action, describeAction(action, session.state), at) }
 }
 
 export function undo(session: Session, at: number): Session {
   const target = getUndoTarget(session.log)
   if (!target) return session
-  const log = append(session.log, { type: 'UNDO', targetSeq: target.seq }, at)
-  return { ...session, state: replay(log), log }
+  const summary = `Undid #${target.seq}: ${target.summary}`
+  const log = append(session.log, { type: 'UNDO', targetSeq: target.seq }, summary, at)
+  return { ...session, state: replayStates(log).at(-1)!, log }
 }
 
-function append(log: LogEntry[], action: LogAction, at: number): LogEntry[] {
-  return [...log, { seq: log.length + 1, at, action }]
+function append(log: LogEntry[], action: LogAction, summary: string, at: number): LogEntry[] {
+  return [...log, { seq: log.length + 1, at, action, summary }]
 }

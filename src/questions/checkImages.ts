@@ -1,4 +1,5 @@
-import { imagePathsOf, imageUrl, questions } from './manifest'
+import { ROUND1_SLOTS } from '../engine/round1'
+import { getQuestion, imagePathsOf, imageUrl, questions } from './manifest'
 
 export type ImageStatus = 'ok' | 'placeholder' | 'missing' | 'unreadable'
 
@@ -11,12 +12,20 @@ export interface ImageCheck {
 /** Written into generated files by scripts/make-placeholders.mjs. */
 const PLACEHOLDER_MARK = 'EMS-QUIZ-PLACEHOLDER'
 
-export function checkAllImages(): Promise<ImageCheck[]> {
-  return Promise.all(
+export async function checkAllImages(): Promise<ImageCheck[]> {
+  const unlisted = ROUND1_SLOTS.filter((slot) => !getQuestion(slot.questionId)).map(
+    ({ questionId }): ImageCheck => ({
+      questionId,
+      path: `${questionId} (not in manifest.json)`,
+      status: 'missing',
+    }),
+  )
+  const listed = await Promise.all(
     questions.flatMap((q) =>
       imagePathsOf(q).map(async (path) => ({ questionId: q.id, path, status: await checkImage(path) })),
     ),
   )
+  return [...unlisted, ...listed]
 }
 
 async function checkImage(path: string): Promise<ImageStatus> {

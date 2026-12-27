@@ -1,5 +1,6 @@
 import { createSession, dispatch, undo } from '../engine/session'
 import { createSyncAdapter } from '../engine/sync'
+import { isRound1Active } from '../engine/round1'
 import type { GameAction, Session } from '../engine/types'
 import { loadSession, saveSession } from './persistence'
 
@@ -28,6 +29,7 @@ export class ControlStore {
   private readonly listeners = new Set<() => void>()
   private readonly sync = createSyncAdapter()
   private queued: AbortController | null = null
+  private timeout: ReturnType<typeof setTimeout> | undefined
 
   constructor() {
     this.sync.subscribe((message) => {
@@ -97,7 +99,7 @@ export class ControlStore {
       session: result.kind === 'loaded' ? result.session : createSession(Date.now()),
       warning:
         result.kind === 'unreadable'
-          ? 'The saved game could not be read, so a new one was started. The old data was kept under "ems-quiz:session-unreadable" in this browser\'s localStorage.'
+          ? 'The saved game is from an older version or is damaged, so a new one was started. The old data was kept under "ems-quiz:session-unreadable" in this browser\'s localStorage.'
           : null,
     })
     this.broadcast()
@@ -122,6 +124,20 @@ export class ControlStore {
 
   private update(patch: Partial<ControlSnapshot>) {
     this.snapshot = { ...this.snapshot, ...patch }
+    this.scheduleTimeout()
     for (const listener of this.listeners) listener()
+  }
+
+  /** Turns a Round 1 clock reaching zero into a logged action. Also catches up after a refresh. */
+  private scheduleTimeout() {
+    clearTimeout(this.timeout)
+    const { ownership, session } = this.snapshot
+    const { timerEndsAt } = session.state.timer
+    if (ownership !== 'active' || timerEndsAt === null || !isRound1Active(session.state)) return
+    this.timeout = setTimeout(() => {
+      this.dispatch({ type: 'R1_TIMEOUT', at: Date.now() })
+      // Browsers may fire a moment early, in which case the reducer ignored it: try again.
+      if (this.snapshot.session === session) this.scheduleTimeout()
+    }, Math.max(0, timerEndsAt - Date.now()))
   }
 }

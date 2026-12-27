@@ -17,8 +17,33 @@ export interface TimerState {
 
 export interface DisplayState {
   questionId: QuestionId | null
-  questionVisible: boolean
+  questionVisibleOnStage: boolean
   answerVisible: boolean
+}
+
+/**
+ * idle → solo_active → solo_attempted → rescue_active → rescue_attempted → resolved.
+ * A correct solo answer goes straight from solo_attempted to resolved.
+ */
+export type Round1Phase =
+  | 'idle'
+  | 'solo_active'
+  | 'solo_attempted'
+  | 'rescue_active'
+  | 'rescue_attempted'
+  | 'resolved'
+
+/**
+ * The player slot follows from `questionIndex` (see round1.ts). The clock and the stage
+ * visibility live in `GameState.timer` and `GameState.display`, so each has one home.
+ */
+export interface Round1State {
+  /** 0..15 */
+  questionIndex: number
+  phase: Round1Phase
+  /** How the solo attempt failed. Null until it has. A rescue needs one of these first. */
+  soloFailure: 'timeout' | 'incorrect' | null
+  complete: boolean
 }
 
 export interface GameState {
@@ -28,6 +53,8 @@ export interface GameState {
   scores: Record<TeamId, number>
   display: DisplayState
   timer: TimerState
+  /** Kept when another round is entered, so coming back resumes where it stopped. */
+  round1: Round1State
 }
 
 /**
@@ -43,6 +70,14 @@ export type GameAction =
   | { type: 'TIMER_START'; at: number }
   | { type: 'TIMER_PAUSE'; at: number }
   | { type: 'TIMER_RESET' }
+  | { type: 'R1_OPEN_QUESTION'; at: number }
+  | { type: 'R1_ATTEMPT_1'; at: number }
+  | { type: 'R1_OPEN_RESCUE'; at: number }
+  | { type: 'R1_ATTEMPT_2'; at: number }
+  /** Sent by the console when the clock runs out. Ignored if time is not really up. */
+  | { type: 'R1_TIMEOUT'; at: number }
+  | { type: 'R1_GRADE'; correct: boolean }
+  | { type: 'R1_NEXT_QUESTION' }
   | { type: 'SCORE_ADJUST'; team: TeamId; delta: number; reason: string }
   | { type: 'SCORE_SET'; team: TeamId; value: number; reason: string }
 
@@ -53,6 +88,8 @@ export interface LogEntry {
   seq: number
   at: number
   action: LogAction
+  /** Readable description, written when it happened, e.g. "A1 solo correct: Team A +10". */
+  summary: string
 }
 
 export interface Session {

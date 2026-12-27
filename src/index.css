@@ -29,10 +29,13 @@
     @apply min-h-10 rounded-md bg-raised px-4 text-sm font-semibold text-paper hover:bg-edge disabled:pointer-events-none disabled:opacity-40;
   }
   .btn-primary {
-    @apply bg-paper text-ink hover:bg-white;
+    @apply bg-paper text-ink hover:bg-white disabled:bg-raised disabled:text-paper;
   }
   .btn-selected {
     @apply bg-caution text-ink hover:bg-caution;
+  }
+  .btn kbd {
+    @apply ml-1.5 rounded border border-current px-1.5 font-sans text-xs opacity-70;
   }
   .field {
     @apply min-h-10 min-w-0 rounded-md border border-edge bg-ink px-3 text-sm text-paper placeholder:text-quiet;

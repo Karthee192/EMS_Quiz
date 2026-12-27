@@ -40,29 +40,49 @@ src/
   data/manifest.json         Question id -> round, image, optional answer image and meta
   engine/                    Pure game logic. No React, no browser storage.
     types.ts                 State, actions, log
-    reducer.ts               Every state transition
+    reducer.ts               Every state transition, score and clock change
+    round1.ts                Round 1 turn order, times, points and lookups
     session.ts               Append-only log, undo, replay
+    describe.ts              Wording for log entries
     timer.ts                 Countdown maths, derived from timerEndsAt
     sync.ts                  SyncAdapter: BroadcastChannel, or storage events as fallback
   store/                     Connects the engine to the browser
     controlStore.ts          Owns the game: dispatch, undo, save, broadcast
     stageStore.ts            Read-only mirror
-    persistence.ts, export.ts, describe.ts
+    persistence.ts, export.ts
   questions/                 Manifest validation, preloading, image check
   components/                Shared by both views
   views/control/, views/stage/
-tests/engine.test.ts
+tests/
 ```
 
 ## How it behaves
 
 - `/control` is the only writer. It sends the whole state on every change; `/stage` only displays it.
 - Only one console can be live. A second one offers to take over.
-- State is a replay of the log. Undo appends an `UNDO` entry and replays without the undone one.
-- Undo covers scoring only. Timer and show/hide have their own buttons, so fixing a score never
-  moves the clock or changes the projector.
+- State is a replay of the log. Undo appends an `UNDO` entry; nothing is ever deleted.
+- Undoing a score override changes only the score. Undoing a Round 1 step restores the phase, points
+  and stage together. A clock that was running comes back paused, with the time it had at that step.
+- Undoing after a timeout takes back the opening, so the question can be opened again with full time.
+
+## Round 1
+
+| Key | Step | Allowed when |
+| --- | --- | --- |
+| O | Open Question: shows it and starts 30 s | Ready |
+| 1 | Attempt 1: hides it and stops the clock | Solo clock running |
+| C / X | Correct (+10) / Incorrect (0) | After Attempt 1 or a timeout |
+| R | Open Attempt 2: shows it and starts 10 s | After Incorrect or a solo timeout |
+| 2 | Attempt 2: hides it and stops the clock | Rescue clock running |
+| C / X | Correct (+5) / Incorrect (0) | After Attempt 2 or a timeout |
+| N | Start Next Question | Resolved |
+| P | Pause / resume | Clock running or paused |
+| U or Ctrl+Z | Undo | Any time there is a step to undo |
+
+Keys are ignored while typing in a box. Answers can be previewed on the console only.
 
 ## Adding a round
 
-Round rules go in `src/engine/` as pure functions: add the round's actions to `GameAction`, handle them
-in `reduce`, and list the scoring ones in `UNDOABLE` in `session.ts`. For Round 4, add `4` to `ROUND_IDS`.
+Follow Round 1: add the round's actions to `GameAction`, handle them in `reducer.ts`, list the ones Undo
+should take back in `UNDOABLE` in `session.ts`, and give it a panel in `views/control/`. Raise `VERSION`
+in `persistence.ts` whenever the saved state changes shape. For Round 4, add `4` to `ROUND_IDS`.

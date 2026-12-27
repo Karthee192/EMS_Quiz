@@ -1,25 +1,30 @@
-import { getUndoneSeqs, replay } from '../engine/session'
+import { getUndoneSeqs, replayStates } from '../engine/session'
 import { TEAM_IDS, type Session } from '../engine/types'
 
 export function toJson(session: Session): string {
   return JSON.stringify(session, null, 2)
 }
 
-/** One row per log entry, with every team's running total after it. */
+/** One row per log entry, with the points it moved and every team's running total after it. */
 export function toCsv(session: Session): string {
   const undone = getUndoneSeqs(session.log)
-  const header = ['seq', 'time', 'action', 'team', 'points', 'reason', 'undone', ...TEAM_IDS.map((t) => `total_${t}`)]
-  const rows = session.log.map(({ seq, at, action }, i) => {
-    const { scores } = replay(session.log.slice(0, i + 1))
-    const points = action.type === 'SCORE_ADJUST' ? action.delta : action.type === 'SCORE_SET' ? action.value : ''
+  const states = replayStates(session.log)
+  const header = [
+    'seq', 'time', 'action', 'summary', 'reason', 'undone',
+    ...TEAM_IDS.map((t) => `change_${t}`),
+    ...TEAM_IDS.map((t) => `total_${t}`),
+  ]
+  const rows = session.log.map(({ seq, at, action, summary }, i) => {
+    const { scores } = states[i]!
+    const previous = states[i - 1]?.scores
     return [
       seq,
       new Date(at).toISOString(),
-      action.type === 'UNDO' ? `UNDO #${action.targetSeq}` : action.type,
-      'team' in action ? action.team : '',
-      points,
+      action.type,
+      summary,
       'reason' in action ? action.reason : '',
       undone.has(seq) ? 'yes' : '',
+      ...TEAM_IDS.map((t) => scores[t] - (previous?.[t] ?? 0)),
       ...TEAM_IDS.map((t) => scores[t]),
     ]
   })
