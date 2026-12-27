@@ -48,6 +48,31 @@ export interface Round1State {
   complete: boolean
 }
 
+export const TIERS = ['easy', 'intermediate', 'hard'] as const
+export type Tier = (typeof TIERS)[number]
+
+export interface Round2Tile {
+  /** 0..11, left to right and top to bottom. */
+  index: number
+  tier: Tier
+  questionId: QuestionId
+  /** Played and graded. Never available again. */
+  locked: boolean
+  revealed: boolean
+}
+
+export type Round2Phase = 'picking' | 'answering' | 'grading' | 'round_ended'
+
+/** As in Round 1, the clock and the stage visibility live in `timer` and `display`. */
+export interface Round2State {
+  tiles: Round2Tile[]
+  turnTeam: TeamId
+  /** `p`: passes and selection timeouts in a row, across all teams. */
+  consecutivePasses: number
+  selectedTileIndex: number | null
+  phase: Round2Phase
+}
+
 export interface GameState {
   /** null before the first round is entered. */
   round: RoundId | null
@@ -57,6 +82,7 @@ export interface GameState {
   timer: TimerState
   /** Kept when another round is entered, so coming back resumes where it stopped. */
   round1: Round1State
+  round2: Round2State
 }
 
 /**
@@ -81,6 +107,16 @@ export type GameAction =
   | { type: 'R1_TIMEOUT'; at: number }
   | { type: 'R1_GRADE'; correct: boolean }
   | { type: 'R1_NEXT_QUESTION' }
+  | { type: 'R2_START_SELECTION'; at: number }
+  | { type: 'R2_PICK'; tileIndex: number; at: number }
+  | { type: 'R2_PASS'; at: number }
+  /** Sent by the console when the selection clock runs out. Counts as a pass. */
+  | { type: 'R2_SELECTION_TIMEOUT'; at: number }
+  | { type: 'R2_ATTEMPT'; at: number }
+  /** Sent by the console when the answer clock runs out. The operator still grades. */
+  | { type: 'R2_ANSWER_TIMEOUT'; at: number }
+  | { type: 'R2_GRADE'; correct: boolean }
+  | { type: 'R2_END' }
   | { type: 'SCORE_ADJUST'; team: TeamId; delta: number; reason: string }
   | { type: 'SCORE_SET'; team: TeamId; value: number; reason: string }
 

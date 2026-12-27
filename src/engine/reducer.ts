@@ -7,8 +7,9 @@ import {
   R1_SOLO_POINTS,
   ROUND1_SLOTS,
 } from './round1'
-import { createTimer, getTimerStatus, pauseTimer, resetTimer, startTimer } from './timer'
-import type { DisplayState, GameAction, GameState, Round1State, TeamId, TimerState } from './types'
+import { createRound2, getReward, getSelectedTile, nextTeam, R2_MAX_PASSES, R2_SELECTION_MS, R2_TIERS } from './round2'
+import { createTimer, getTimerStatus, isIdle, pauseTimer, resetTimer, startTimer } from './timer'
+import type { DisplayState, GameAction, GameState, Round1State, Round2State, RoundId, TeamId, TimerState } from './types'
 
 export const DEFAULT_TIMER_MS = 60_000
 
@@ -19,6 +20,7 @@ export function createInitialState(): GameState {
     display: hiddenQuestion(null),
     timer: createTimer(DEFAULT_TIMER_MS),
     round1: { questionIndex: 0, phase: 'idle', soloFailure: null, complete: false },
+    round2: createRound2(),
   }
 }
 
@@ -27,15 +29,8 @@ export function reduce(state: GameState, action: GameAction): GameState {
   switch (action.type) {
     case 'ROUND_ENTER':
       // An open question must be finished first, or its clock would be lost.
-      if (state.round === action.round || isRound1Active(state)) return state
-      return action.round === 1
-        ? {
-            ...state,
-            round: 1,
-            display: hiddenQuestion(getRound1Slot(state).questionId),
-            timer: createTimer(R1_SOLO_MS),
-          }
-        : { ...state, round: action.round, display: hiddenQuestion(null), timer: createTimer(DEFAULT_TIMER_MS) }
+      if (state.round === action.round || isQuestionOpen(state)) return state
+      return { ...state, round: action.round, ...roundStart(state, action.round) }
 
     case 'SCORE_ADJUST':
       return withScore(state, action.team, state.scores[action.team] + action.delta)
@@ -46,11 +41,11 @@ export function reduce(state: GameState, action: GameAction): GameState {
       if (state.display.scoresVisible === action.visible) return state
       return { ...state, display: { ...state.display, scoresVisible: action.visible } }
 
-    // Pausing works in every round. Round 1 starts its clock only by opening a question.
+    // Pausing works in every round. Rounds with rules start their clocks through their own steps.
     case 'TIMER_PAUSE':
       return followClock(state, withTimer(state, pauseTimer(state.timer, action.at)))
     case 'TIMER_START':
-      if (state.round === 1 && state.timer.pausedRemainingMs === null) return state
+      if (hasOwnRules(state) && state.timer.pausedRemainingMs === null) return state
       return followClock(state, withTimer(state, startTimer(state.timer, action.at)))
 
     case 'R1_OPEN_QUESTION':
@@ -62,9 +57,41 @@ export function reduce(state: GameState, action: GameAction): GameState {
     case 'R1_NEXT_QUESTION':
       return state.round === 1 && !state.round1.complete ? reduceRound1(state, action) : state
 
+    case 'R2_START_SELECTION':
+    case 'R2_PICK':
+    case 'R2_PASS':
+    case 'R2_SELECTION_TIMEOUT':
+    case 'R2_ATTEMPT':
+    case 'R2_ANSWER_TIMEOUT':
+    case 'R2_GRADE':
+    case 'R2_END':
+      return state.round === 2 ? reduceRound2(state, action) : state
+
     default:
       // Free question and timer controls, for rounds without rules of their own yet.
-      return state.round === 1 ? state : reduceManual(state, action)
+      return hasOwnRules(state) ? state : reduceManual(state, action)
+  }
+}
+
+const hasOwnRules = (state: GameState) => state.round === 1 || state.round === 2
+
+/** True while a question is being played, with its clock running or paused. */
+function isQuestionOpen(state: GameState): boolean {
+  return isRound1Active(state) || (state.round === 2 && state.round2.phase === 'answering')
+}
+
+/** The stage and clock on entering a round. Its progress so far is kept. */
+function roundStart(state: GameState, round: RoundId): Pick<GameState, 'display' | 'timer'> {
+  switch (round) {
+    case 1:
+      return { display: hiddenQuestion(getRound1Slot(state).questionId), timer: createTimer(R1_SOLO_MS) }
+    case 2:
+      return {
+        display: hiddenQuestion(getSelectedTile(state)?.questionId ?? null),
+        timer: createTimer(R2_SELECTION_MS),
+      }
+    case 3:
+      return { display: hiddenQuestion(null), timer: createTimer(DEFAULT_TIMER_MS) }
   }
 }
 
@@ -141,6 +168,98 @@ function reduceRound1(state: GameState, action: Round1Action): GameState {
   }
 }
 
+type Round2Action = Extract<GameAction, { type: `R2_${string}` }>
+
+function reduceRound2(state: GameState, action: Round2Action): GameState {
+  const { phase, tiles, turnTeam, consecutivePasses } = state.round2
+  const timeUp = 'at' in action && getTimerStatus(state.timer, action.at) === 'expired'
+  // The board is on stage only once the operator has started this team's selection.
+  const choosing = phase === 'picking' && !isIdle(state.timer)
+
+  switch (action.type) {
+    case 'R2_START_SELECTION':
+      if (phase !== 'picking' || choosing) return state
+      return { ...state, display: hiddenQuestion(null), timer: startTimer(state.timer, action.at) }
+
+    case 'R2_PICK': {
+      const tile = tiles[action.tileIndex]
+      if (!choosing || !tile || tile.locked) return state
+      return {
+        ...state,
+        display: { ...hiddenQuestion(tile.questionId), questionVisibleOnStage: true },
+        timer: startTimer(createTimer(R2_TIERS[tile.tier].answerMs), action.at),
+        round2: {
+          ...state.round2,
+          phase: 'answering',
+          selectedTileIndex: tile.index,
+          tiles: tiles.map((t) => (t === tile ? { ...t, revealed: true } : t)),
+        },
+      }
+    }
+
+    case 'R2_SELECTION_TIMEOUT':
+    case 'R2_PASS': {
+      if (!choosing || (action.type === 'R2_SELECTION_TIMEOUT' && !timeUp)) return state
+      const passes = consecutivePasses + 1
+      const passed = { ...state.round2, consecutivePasses: passes }
+      if (passes >= R2_MAX_PASSES) return endRound2(state, passed)
+      // Nothing was played, so the next team's clock starts straight away.
+      const next = nextTurn(state, passed)
+      return { ...next, timer: startTimer(next.timer, action.at) }
+    }
+
+    case 'R2_ANSWER_TIMEOUT':
+    case 'R2_ATTEMPT':
+      if (phase !== 'answering' || (action.type === 'R2_ANSWER_TIMEOUT' && !timeUp)) return state
+      return {
+        ...state,
+        display: hiddenQuestion(state.display.questionId),
+        timer: createTimer(state.timer.durationMs),
+        round2: { ...state.round2, phase: 'grading' },
+      }
+
+    case 'R2_GRADE': {
+      const tile = getSelectedTile(state)
+      if (phase !== 'grading' || !tile) return state
+      // Passes raise the reward only. The penalty is fixed for the tier.
+      const points = action.correct ? getReward(tile.tier, consecutivePasses) : -R2_TIERS[tile.tier].penalty
+      const scored = {
+        ...withScore(state, turnTeam, state.scores[turnTeam] + points),
+        display: hiddenQuestion(null),
+      }
+      const graded: Round2State = {
+        ...state.round2,
+        consecutivePasses: 0,
+        selectedTileIndex: null,
+        tiles: tiles.map((t) => (t === tile ? { ...t, locked: true } : t)),
+      }
+      // After a question, the next team's clock waits for the operator.
+      return graded.tiles.every((t) => t.locked) ? endRound2(scored, graded) : nextTurn(scored, graded)
+    }
+
+    case 'R2_END':
+      return phase === 'picking' ? endRound2(state, state.round2) : state
+  }
+}
+
+/** Hands the board to the next team with a full selection clock, not yet started. */
+function nextTurn(state: GameState, round2: Round2State): GameState {
+  return {
+    ...state,
+    timer: createTimer(R2_SELECTION_MS),
+    round2: { ...round2, phase: 'picking', turnTeam: nextTeam(round2.turnTeam) },
+  }
+}
+
+function endRound2(state: GameState, round2: Round2State): GameState {
+  return {
+    ...state,
+    display: hiddenQuestion(null),
+    timer: createTimer(R2_SELECTION_MS),
+    round2: { ...round2, phase: 'round_ended' },
+  }
+}
+
 type ManualAction = Extract<
   GameAction,
   { type: `QUESTION_${string}` | `ANSWER_${string}` | 'TIMER_SET_DURATION' | 'TIMER_RESET' }
@@ -170,9 +289,9 @@ function reduceManual(state: GameState, action: ManualAction): GameState {
   }
 }
 
-/** In Round 1 the question is on stage only while the clock runs, so a pause hides it. */
+/** A question is on stage only while its clock runs, so a pause hides it. */
 function followClock(before: GameState, after: GameState): GameState {
-  if (after === before || after.round !== 1) return after
+  if (after === before || !isQuestionOpen(after)) return after
   return { ...after, display: { ...after.display, questionVisibleOnStage: after.timer.timerEndsAt !== null } }
 }
 

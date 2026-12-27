@@ -12,9 +12,16 @@ export function matchShortcut(event: KeyboardEvent, state: GameState, at: number
   if (event.ctrlKey || event.metaKey) return event.code === 'KeyZ' ? 'undo' : null
   if (event.code === 'KeyU') return 'undo'
   if (event.code === 'KeyS') return { type: 'SCORES_SET_VISIBLE', visible: !state.display.scoresVisible }
-  if (state.round !== 1) return null
+  if (event.code === 'KeyP' && state.round !== null) {
+    return state.timer.pausedRemainingMs === null ? { type: 'TIMER_PAUSE', at } : { type: 'TIMER_START', at }
+  }
+  if (state.round === 1) return round1Step(event.code, at)
+  if (state.round === 2) return round2Step(event.code, at)
+  return null
+}
 
-  switch (event.code) {
+function round1Step(code: string, at: number): GameAction | null {
+  switch (code) {
     case 'KeyO':
       return { type: 'R1_OPEN_QUESTION', at }
     case 'Digit1':
@@ -31,8 +38,24 @@ export function matchShortcut(event: KeyboardEvent, state: GameState, at: number
       return { type: 'R1_GRADE', correct: false }
     case 'KeyN':
       return { type: 'R1_NEXT_QUESTION' }
-    case 'KeyP':
-      return state.timer.pausedRemainingMs === null ? { type: 'TIMER_PAUSE', at } : { type: 'TIMER_START', at }
+    default:
+      return null
+  }
+}
+
+/** Tiles are picked with the mouse: a mistyped number would open the wrong question. */
+function round2Step(code: string, at: number): GameAction | null {
+  switch (code) {
+    case 'KeyT':
+      return { type: 'R2_START_SELECTION', at }
+    case 'KeyK':
+      return { type: 'R2_PASS', at }
+    case 'KeyA':
+      return { type: 'R2_ATTEMPT', at }
+    case 'KeyC':
+      return { type: 'R2_GRADE', correct: true }
+    case 'KeyX':
+      return { type: 'R2_GRADE', correct: false }
     default:
       return null
   }

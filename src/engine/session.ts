@@ -1,12 +1,15 @@
 import { describeAction } from './describe'
 import { createInitialState, reduce } from './reducer'
+import { R2_SELECTION_MS } from './round2'
+import { createTimer } from './timer'
 import type { GameAction, GameState, LogAction, LogEntry, Session } from './types'
 
 const SCORE_OVERRIDES: ReadonlySet<LogAction['type']> = new Set<LogAction['type']>(['SCORE_ADJUST', 'SCORE_SET'])
 
 /**
  * Deliberate steps that Undo can take back, newest first. Pause, resume and show/hide have
- * their own buttons. A timeout isn't a decision, so undoing past one takes back the opening.
+ * their own buttons. Running out of time to answer isn't a decision, so undoing past it takes
+ * back the opening. Running out of time to pick costs the turn, so that can be undone.
  */
 const UNDOABLE: ReadonlySet<LogAction['type']> = new Set<LogAction['type']>([
   ...SCORE_OVERRIDES,
@@ -16,6 +19,13 @@ const UNDOABLE: ReadonlySet<LogAction['type']> = new Set<LogAction['type']>([
   'R1_ATTEMPT_2',
   'R1_GRADE',
   'R1_NEXT_QUESTION',
+  'R2_START_SELECTION',
+  'R2_PICK',
+  'R2_PASS',
+  'R2_SELECTION_TIMEOUT',
+  'R2_ATTEMPT',
+  'R2_GRADE',
+  'R2_END',
 ])
 
 export function createSession(startedAt: number): Session {
@@ -61,7 +71,12 @@ function rollBack(current: GameState, before: GameState, entry: LogEntry): GameS
   const restored = reduce(before, { type: 'TIMER_PAUSE', at: entry.at })
   // If the audience is looking at the scores, they should see them corrected, not vanish.
   const { scoresVisible } = current.display
-  return { ...restored, display: { ...restored.display, scoresVisible } }
+  return {
+    ...restored,
+    display: { ...restored.display, scoresVisible },
+    // That clock is at zero, so give the team a full one, waiting to be started.
+    timer: entry.action.type === 'R2_SELECTION_TIMEOUT' ? createTimer(R2_SELECTION_MS) : restored.timer,
+  }
 }
 
 export function dispatch(session: Session, action: GameAction, at: number): Session {

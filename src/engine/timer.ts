@@ -19,6 +19,11 @@ export function getTimerStatus(timer: TimerState, now: number): TimerStatus {
   return timer.timerEndsAt > now ? 'running' : 'expired'
 }
 
+/** Never started, or reset since. */
+export function isIdle(timer: TimerState): boolean {
+  return timer.timerEndsAt === null && timer.pausedRemainingMs === null
+}
+
 /** Starts from full, or resumes from a pause. An expired timer must be reset first. */
 export function startTimer(timer: TimerState, now: number): TimerState {
   const status = getTimerStatus(timer, now)
@@ -32,7 +37,7 @@ export function pauseTimer(timer: TimerState, now: number): TimerState {
 }
 
 export function resetTimer(timer: TimerState): TimerState {
-  if (timer.timerEndsAt === null && timer.pausedRemainingMs === null) return timer
+  if (isIdle(timer)) return timer
   return createTimer(timer.durationMs)
 }
 

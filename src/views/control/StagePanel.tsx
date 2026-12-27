@@ -11,7 +11,9 @@ export function StagePanel({ state, dispatch }: Props) {
   useCountdown(state.timer) // Re-renders this panel when the clock runs out.
   const { questionId, scoresVisible } = state.display
   const content = getStageContent(state, Date.now())
+  const toggle: GameAction = { type: 'SCORES_SET_VISIBLE', visible: !scoresVisible }
   const label = {
+    board: `Board${scoresVisible ? ' with scores' : ''}`,
     question: `${questionId}${scoresVisible ? ' with scores' : ''}`,
     scores: 'Scores',
     reference: 'Reference image',
@@ -25,7 +27,7 @@ export function StagePanel({ state, dispatch }: Props) {
       </div>
       <button
         className="btn btn-primary min-h-14 text-base"
-        onClick={() => dispatch({ type: 'SCORES_SET_VISIBLE', visible: !scoresVisible })}
+        onClick={() => dispatch(toggle)}
       >
         {scoresVisible ? 'Hide scores' : 'Show scores'} <kbd>S</kbd>
       </button>

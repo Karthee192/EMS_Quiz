@@ -1,6 +1,6 @@
 import { createSession, dispatch, undo } from '../engine/session'
 import { createSyncAdapter } from '../engine/sync'
-import { isRound1Active } from '../engine/round1'
+import { getTimeoutAction } from '../engine/timeout'
 import type { GameAction, Session } from '../engine/types'
 import { loadSession, saveSession } from './persistence'
 
@@ -128,14 +128,15 @@ export class ControlStore {
     for (const listener of this.listeners) listener()
   }
 
-  /** Turns a Round 1 clock reaching zero into a logged action. Also catches up after a refresh. */
+  /** Turns a clock reaching zero into a logged action. Also catches up after a refresh. */
   private scheduleTimeout() {
     clearTimeout(this.timeout)
     const { ownership, session } = this.snapshot
     const { timerEndsAt } = session.state.timer
-    if (ownership !== 'active' || timerEndsAt === null || !isRound1Active(session.state)) return
+    if (ownership !== 'active' || timerEndsAt === null || !getTimeoutAction(session.state, timerEndsAt)) return
     this.timeout = setTimeout(() => {
-      this.dispatch({ type: 'R1_TIMEOUT', at: Date.now() })
+      const action = getTimeoutAction(session.state, Date.now())
+      if (action) this.dispatch(action)
       // Browsers may fire a moment early, in which case the reducer ignored it: try again.
       if (this.snapshot.session === session) this.scheduleTimeout()
     }, Math.max(0, timerEndsAt - Date.now()))

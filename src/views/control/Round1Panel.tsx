@@ -1,10 +1,9 @@
-import { useState } from 'react'
 import { useCountdown } from '../../components/useCountdown'
-import { canDispatch } from '../../engine/reducer'
 import { getRound1Slot, isRound1Active, R1_RESCUE_POINTS, R1_SOLO_POINTS, ROUND1_SLOTS } from '../../engine/round1'
 import type { GameAction, GameState } from '../../engine/types'
-import { getQuestion } from '../../questions/manifest'
-import { Preview } from './Preview'
+import { PauseButton } from './PauseButton'
+import { QuestionPreview } from './QuestionPreview'
+import { StepButton } from './StepButton'
 
 interface Props {
   state: GameState
@@ -13,23 +12,15 @@ interface Props {
 
 export function Round1Panel({ state, dispatch }: Props) {
   const { round1, timer, display } = state
-  const [showAnswer, setShowAnswer] = useState(false)
   const { clock, status } = useCountdown(timer)
   const slot = getRound1Slot(state)
-  const question = getQuestion(slot.questionId)
   const active = isRound1Active(state)
   const paused = status === 'paused'
   const inRescue = round1.phase === 'rescue_active' || round1.phase === 'rescue_attempted'
   const correctPoints = inRescue ? R1_RESCUE_POINTS : R1_SOLO_POINTS
 
-  const step = (label: string, key: string, build: (at: number) => GameAction) => (
-    <button
-      className="btn btn-primary min-h-14 text-base"
-      disabled={!canDispatch(state, build(Date.now()))}
-      onClick={() => dispatch(build(Date.now()))}
-    >
-      {label} <kbd>{key}</kbd>
-    </button>
+  const step = (label: string, shortcut: string, build: (at: number) => GameAction) => (
+    <StepButton label={label} shortcut={shortcut} build={build} state={state} dispatch={dispatch} />
   )
 
   return (
@@ -67,12 +58,7 @@ export function Round1Panel({ state, dispatch }: Props) {
             {active && (
               <>
                 <p data-testid="timer" className="text-6xl font-bold tabular-nums">{clock}</p>
-                <button
-                  className="btn"
-                  onClick={() => dispatch({ type: paused ? 'TIMER_START' : 'TIMER_PAUSE', at: Date.now() })}
-                >
-                  {paused ? 'Resume' : 'Pause'} <kbd>P</kbd>
-                </button>
+                <PauseButton state={state} dispatch={dispatch} />
               </>
             )}
           </div>
@@ -93,29 +79,7 @@ export function Round1Panel({ state, dispatch }: Props) {
             </div>
           </div>
 
-          {question ? (
-            <div className="mt-4 grid gap-4 xl:grid-cols-2">
-              <Preview path={question.imagePath} label={question.id} live={display.questionVisibleOnStage} />
-              <div>
-                {question.answerImagePath ? (
-                  <>
-                    {showAnswer && (
-                      <Preview path={question.answerImagePath} label={`${question.id} answer`} live={false} />
-                    )}
-                    <button className="btn mt-2" onClick={() => setShowAnswer(!showAnswer)}>
-                      {showAnswer ? 'Hide answer preview' : 'Preview answer here'}
-                    </button>
-                  </>
-                ) : (
-                  <p className="text-sm text-quiet">No answer image is listed for {question.id}.</p>
-                )}
-              </div>
-            </div>
-          ) : (
-            <p role="alert" className="mt-4 rounded-md bg-urgent p-3 font-semibold text-white">
-              {slot.questionId} is not in manifest.json, so the stage has no image to show.
-            </p>
-          )}
+          <QuestionPreview questionId={slot.questionId} live={display.questionVisibleOnStage} />
         </>
       )}
     </section>

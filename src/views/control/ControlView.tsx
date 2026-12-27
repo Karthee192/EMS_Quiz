@@ -8,6 +8,7 @@ import { LogPanel } from './LogPanel'
 import { matchShortcut } from './shortcuts'
 import { QuestionPanel } from './QuestionPanel'
 import { Round1Panel } from './Round1Panel'
+import { Round2Panel } from './Round2Panel'
 import { RoundTabs } from './RoundTabs'
 import { ScorePanel } from './ScorePanel'
 import { StagePanel } from './StagePanel'
@@ -77,13 +78,15 @@ export default function ControlView() {
           <RoundTabs state={state} dispatch={store.dispatch} />
           {state.round === 1 ? (
             <Round1Panel state={state} dispatch={store.dispatch} />
+          ) : state.round === 2 ? (
+            <Round2Panel state={state} dispatch={store.dispatch} />
           ) : (
             <QuestionPanel state={state} dispatch={store.dispatch} />
           )}
         </div>
         <div className="flex flex-col gap-5">
           <StagePanel state={state} dispatch={store.dispatch} />
-          {state.round !== null && state.round !== 1 && <TimerPanel timer={state.timer} dispatch={store.dispatch} />}
+          {state.round === 3 && <TimerPanel timer={state.timer} dispatch={store.dispatch} />}
           <ScorePanel scores={state.scores} dispatch={store.dispatch} />
           <LogPanel log={log} />
         </div>

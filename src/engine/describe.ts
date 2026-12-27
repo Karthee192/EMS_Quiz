@@ -1,4 +1,5 @@
 import { getRound1Slot, R1_RESCUE_POINTS, R1_SOLO_POINTS } from './round1'
+import { getReward, getSelectedTile, R2_MAX_PASSES, R2_TIERS } from './round2'
 import { getRemainingMs } from './timer'
 import type { GameAction, GameState } from './types'
 
@@ -10,6 +11,9 @@ export const signed = (n: number) => (n > 0 ? `+${n}` : formatScore(n))
 /** `before` is the state the action was applied to. */
 export function describeAction(action: GameAction, before: GameState): string {
   const slot = getRound1Slot(before)
+  const { turnTeam, consecutivePasses, tiles } = before.round2
+  const passes = consecutivePasses + 1
+  const passResult = `${passes} in a row${passes >= R2_MAX_PASSES ? ', Round 2 ended' : ''}`
   switch (action.type) {
     case 'ROUND_ENTER':
       return `Entered round ${action.round}`
@@ -46,6 +50,28 @@ export function describeAction(action: GameAction, before: GameState): string {
     }
     case 'R1_NEXT_QUESTION':
       return slot.label === 'D4' ? 'Round 1 completed' : `Moved on from ${slot.label}`
+    case 'R2_START_SELECTION':
+      return `Team ${turnTeam} selection clock started`
+    case 'R2_PICK': {
+      const tile = tiles[action.tileIndex]
+      return `Team ${turnTeam} picked tile ${action.tileIndex + 1} (${tile?.questionId}, ${tile?.tier})`
+    }
+    case 'R2_PASS':
+      return `Team ${turnTeam} passed, ${passResult}`
+    case 'R2_SELECTION_TIMEOUT':
+      return `Team ${turnTeam} ran out of time to pick, ${passResult}`
+    case 'R2_ATTEMPT':
+      return `Team ${turnTeam} attempt, ${secondsLeft(before, action.at)} left`
+    case 'R2_ANSWER_TIMEOUT':
+      return `Team ${turnTeam} answer time ran out`
+    case 'R2_GRADE': {
+      const tile = getSelectedTile(before)
+      if (!tile) return 'Graded'
+      const points = action.correct ? getReward(tile.tier, consecutivePasses) : -R2_TIERS[tile.tier].penalty
+      return `Tile ${tile.index + 1} ${action.correct ? 'correct' : 'incorrect'}: Team ${turnTeam} ${signed(points)}`
+    }
+    case 'R2_END':
+      return 'Round 2 ended by the operator'
     case 'SCORE_ADJUST':
       return `Team ${action.team} ${signed(action.delta)}`
     case 'SCORE_SET':

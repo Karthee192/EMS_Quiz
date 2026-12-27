@@ -36,7 +36,7 @@ describe('undo', () => {
   it('leaves the running timer and the stage as they are', () => {
     const s = run([
       add('A', 5),
-      { type: 'ROUND_ENTER', round: 2 },
+      { type: 'ROUND_ENTER', round: 3 },
       { type: 'QUESTION_SELECT', questionId: 'R1Q1' },
       { type: 'QUESTION_SET_VISIBLE', visible: true },
       { type: 'TIMER_START', at: T0 },
@@ -71,7 +71,7 @@ describe('timer', () => {
 describe('question display', () => {
   it('never carries an answer reveal over to another question', () => {
     const s = run([
-      { type: 'ROUND_ENTER', round: 2 },
+      { type: 'ROUND_ENTER', round: 3 },
       { type: 'QUESTION_SELECT', questionId: 'R1Q1' },
       { type: 'QUESTION_SET_VISIBLE', visible: true },
       { type: 'ANSWER_SET_VISIBLE', visible: true },

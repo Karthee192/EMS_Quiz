@@ -1,5 +1,5 @@
 import data from '../data/manifest.json'
-import { ROUND_IDS, type QuestionId, type RoundId } from '../engine/types'
+import { ROUND_IDS, TIERS, type QuestionId, type RoundId } from '../engine/types'
 
 export interface QuestionEntry {
   id: QuestionId
@@ -25,6 +25,8 @@ export function parseManifest(input: unknown): QuestionEntry[] {
     if (typeof q.imagePath !== 'string' || !q.imagePath) throw new Error(`${where}: "imagePath" is missing`)
     if (q.answerImagePath !== undefined && typeof q.answerImagePath !== 'string')
       throw new Error(`${where}: "answerImagePath" must be text`)
+    if (q.round === 2 && !TIERS.includes(q.meta?.tier))
+      throw new Error(`${where}: "meta.tier" must be one of ${TIERS.join(', ')}`)
     seen.add(q.id)
   }
   return questions

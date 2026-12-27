@@ -1,9 +1,18 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, type ComponentType } from 'react'
 import { EVENT_SUBTITLE, EVENT_TITLE } from './config'
 
+/** A mistake in manifest.json stops a view from loading. Say what it is, not a blank page. */
+function loadView(load: () => Promise<{ default: ComponentType }>) {
+  return lazy(() =>
+    load().catch((error: unknown) => ({
+      default: () => <LoadError message={error instanceof Error ? error.message : String(error)} />,
+    })),
+  )
+}
+
 // Loaded separately so that opening one view never starts the other one's store.
-const ControlView = lazy(() => import('./views/control/ControlView'))
-const StageView = lazy(() => import('./views/stage/StageView'))
+const ControlView = loadView(() => import('./views/control/ControlView'))
+const StageView = loadView(() => import('./views/stage/StageView'))
 
 export function App() {
   const path = window.location.pathname.replace(/\/+$/, '')
@@ -11,6 +20,15 @@ export function App() {
     <Suspense fallback={null}>
       {path === '/control' ? <ControlView /> : path === '/stage' ? <StageView /> : <Home />}
     </Suspense>
+  )
+}
+
+function LoadError({ message }: { message: string }) {
+  return (
+    <main role="alert" className="flex min-h-full flex-col justify-center gap-3 bg-ink p-10 text-paper">
+      <h1 className="text-2xl font-semibold">This screen could not start</h1>
+      <p className="max-w-prose">{message}</p>
+    </main>
   )
 }
 

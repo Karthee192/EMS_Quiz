@@ -16,6 +16,18 @@
     { "id": "R1Q13", "round": 1, "imagePath": "questions/r1/R1Q13.png" },
     { "id": "R1Q14", "round": 1, "imagePath": "questions/r1/R1Q14.png" },
     { "id": "R1Q15", "round": 1, "imagePath": "questions/r1/R1Q15.png" },
-    { "id": "R1Q16", "round": 1, "imagePath": "questions/r1/R1Q16.png" }
+    { "id": "R1Q16", "round": 1, "imagePath": "questions/r1/R1Q16.png" },
+    { "id": "R2Q1", "round": 2, "imagePath": "questions/r2/R2Q1.png", "answerImagePath": "questions/r2/R2Q1_A.png", "meta": { "tier": "easy" } },
+    { "id": "R2Q2", "round": 2, "imagePath": "questions/r2/R2Q2.png", "answerImagePath": "questions/r2/R2Q2_A.png", "meta": { "tier": "easy" } },
+    { "id": "R2Q3", "round": 2, "imagePath": "questions/r2/R2Q3.png", "answerImagePath": "questions/r2/R2Q3_A.png", "meta": { "tier": "easy" } },
+    { "id": "R2Q4", "round": 2, "imagePath": "questions/r2/R2Q4.png", "answerImagePath": "questions/r2/R2Q4_A.png", "meta": { "tier": "easy" } },
+    { "id": "R2Q5", "round": 2, "imagePath": "questions/r2/R2Q5.png", "answerImagePath": "questions/r2/R2Q5_A.png", "meta": { "tier": "intermediate" } },
+    { "id": "R2Q6", "round": 2, "imagePath": "questions/r2/R2Q6.png", "answerImagePath": "questions/r2/R2Q6_A.png", "meta": { "tier": "intermediate" } },
+    { "id": "R2Q7", "round": 2, "imagePath": "questions/r2/R2Q7.png", "answerImagePath": "questions/r2/R2Q7_A.png", "meta": { "tier": "intermediate" } },
+    { "id": "R2Q8", "round": 2, "imagePath": "questions/r2/R2Q8.png", "answerImagePath": "questions/r2/R2Q8_A.png", "meta": { "tier": "intermediate" } },
+    { "id": "R2Q9", "round": 2, "imagePath": "questions/r2/R2Q9.png", "answerImagePath": "questions/r2/R2Q9_A.png", "meta": { "tier": "hard" } },
+    { "id": "R2Q10", "round": 2, "imagePath": "questions/r2/R2Q10.png", "answerImagePath": "questions/r2/R2Q10_A.png", "meta": { "tier": "hard" } },
+    { "id": "R2Q11", "round": 2, "imagePath": "questions/r2/R2Q11.png", "answerImagePath": "questions/r2/R2Q11_A.png", "meta": { "tier": "hard" } },
+    { "id": "R2Q12", "round": 2, "imagePath": "questions/r2/R2Q12.png", "answerImagePath": "questions/r2/R2Q12_A.png", "meta": { "tier": "hard" } }
   ]
 }

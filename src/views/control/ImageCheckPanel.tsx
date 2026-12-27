@@ -31,6 +31,15 @@ export function ImageCheckPanel() {
         {checks &&
           PROBLEMS.map(([status, label]) => {
             const files = checks.filter((c) => c.status === status).map((c) => c.path.split('/').pop())
+            if (status === 'placeholder' && files.length > 0) {
+              // Expected until the real images arrive, so it folds away. Real faults never do.
+              return (
+                <details key={status} className="break-words">
+                  <summary className="cursor-pointer">{files.length} {label}</summary>
+                  {files.join(', ')}
+                </details>
+              )
+            }
             return (
               files.length > 0 && (
                 <p key={status} className="break-words">
