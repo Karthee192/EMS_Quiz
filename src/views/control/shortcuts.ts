@@ -17,6 +17,7 @@ export function matchShortcut(event: KeyboardEvent, state: GameState, at: number
   }
   if (state.round === 1) return round1Step(event.code, at)
   if (state.round === 2) return round2Step(event.code, at)
+  if (state.round === 3) return round3Step(event.code, state, at)
   return null
 }
 
@@ -56,6 +57,22 @@ function round2Step(code: string, at: number): GameAction | null {
       return { type: 'R2_GRADE', correct: true }
     case 'KeyX':
       return { type: 'R2_GRADE', correct: false }
+    default:
+      return null
+  }
+}
+
+/** Grading has no shortcut, because it needs four marks before it can be committed. */
+function round3Step(code: string, state: GameState, at: number): GameAction | null {
+  const digit = /^(?:Digit|Numpad)([1-4])$/.exec(code)
+  if (digit) return { type: 'R3_TOGGLE_NOMINATION', number: Number(digit[1]) }
+  switch (code) {
+    case 'KeyT':
+      return { type: state.round3.phase === 'idle' ? 'R3_START_PICK' : 'R3_START_COUNTER', at }
+    case 'KeyE':
+      return { type: 'R3_STOP', at }
+    case 'KeyN':
+      return { type: 'R3_ADVANCE' }
     default:
       return null
   }

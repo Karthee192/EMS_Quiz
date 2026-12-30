@@ -3,7 +3,7 @@ import type { Session } from '../engine/types'
 const KEY = 'ems-quiz:session'
 const UNREADABLE_KEY = 'ems-quiz:session-unreadable'
 /** Raise this when the saved shape or the rules change, since undo replays the log. */
-const VERSION = 5
+const VERSION = 6
 
 export type LoadResult =
   | { kind: 'loaded'; session: Session }

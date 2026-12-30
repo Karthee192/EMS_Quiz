@@ -8,19 +8,31 @@ import {
   ROUND1_SLOTS,
 } from './round1'
 import { createRound2, getReward, getSelectedTile, nextTeam, R2_MAX_PASSES, R2_SELECTION_MS, R2_TIERS } from './round2'
-import { createTimer, getTimerStatus, isIdle, pauseTimer, resetTimer, startTimer } from './timer'
-import type { DisplayState, GameAction, GameState, Round1State, Round2State, RoundId, TeamId, TimerState } from './types'
-
-export const DEFAULT_TIMER_MS = 60_000
+import { createRound3, getRoles, R3_SHEET_MS, R3_SHEET_SIZE, scoreExchange } from './round3'
+import { createTimer, getTimerStatus, isIdle, pauseTimer, startTimer } from './timer'
+import type {
+  DisplayState,
+  GameAction,
+  GameState,
+  Nomination,
+  Round1State,
+  Round2State,
+  Round3Grade,
+  Round3State,
+  RoundId,
+  TeamId,
+  TimerState,
+} from './types'
 
 export function createInitialState(): GameState {
   return {
     round: null,
     scores: { A: 0, B: 0, C: 0, D: 0 },
     display: hiddenQuestion(null),
-    timer: createTimer(DEFAULT_TIMER_MS),
+    timer: createTimer(R1_SOLO_MS),
     round1: { questionIndex: 0, phase: 'idle', soloFailure: null, complete: false },
     round2: createRound2(),
+    round3: createRound3(),
   }
 }
 
@@ -28,8 +40,8 @@ export function createInitialState(): GameState {
 export function reduce(state: GameState, action: GameAction): GameState {
   switch (action.type) {
     case 'ROUND_ENTER':
-      // An open question must be finished first, or its clock would be lost.
-      if (state.round === action.round || isQuestionOpen(state)) return state
+      // A question or sheet being solved must be finished first, or its clock would be lost.
+      if (state.round === action.round || isQuestionOpen(state) || isPickSolving(state)) return state
       return { ...state, round: action.round, ...roundStart(state, action.round) }
 
     case 'SCORE_ADJUST':
@@ -41,11 +53,11 @@ export function reduce(state: GameState, action: GameAction): GameState {
       if (state.display.scoresVisible === action.visible) return state
       return { ...state, display: { ...state.display, scoresVisible: action.visible } }
 
-    // Pausing works in every round. Rounds with rules start their clocks through their own steps.
+    // Pausing works in every round. Clocks are started by the rounds' own steps.
     case 'TIMER_PAUSE':
       return followClock(state, withTimer(state, pauseTimer(state.timer, action.at)))
     case 'TIMER_START':
-      if (hasOwnRules(state) && state.timer.pausedRemainingMs === null) return state
+      if (state.timer.pausedRemainingMs === null) return state
       return followClock(state, withTimer(state, startTimer(state.timer, action.at)))
 
     case 'R1_OPEN_QUESTION':
@@ -67,18 +79,27 @@ export function reduce(state: GameState, action: GameAction): GameState {
     case 'R2_END':
       return state.round === 2 ? reduceRound2(state, action) : state
 
-    default:
-      // Free question and timer controls, for rounds without rules of their own yet.
-      return hasOwnRules(state) ? state : reduceManual(state, action)
+    case 'R3_START_PICK':
+    case 'R3_STOP':
+    case 'R3_TIMEOUT':
+    case 'R3_TOGGLE_NOMINATION':
+    case 'R3_START_COUNTER':
+    case 'R3_GRADE':
+    case 'R3_ADVANCE':
+      return state.round === 3 ? reduceRound3(state, action) : state
   }
 }
 
-const hasOwnRules = (state: GameState) => state.round === 1 || state.round === 2
-
 /** True while a question is being played, with its clock running or paused. */
 function isQuestionOpen(state: GameState): boolean {
-  return isRound1Active(state) || (state.round === 2 && state.round2.phase === 'answering')
+  return (
+    isRound1Active(state) ||
+    (state.round === 2 && state.round2.phase === 'answering') ||
+    (state.round === 3 && state.round3.phase === 'counter_solving')
+  )
 }
+
+const isPickSolving = (state: GameState) => state.round === 3 && state.round3.phase === 'pick_solving'
 
 /** The stage and clock on entering a round. Its progress so far is kept. */
 function roundStart(state: GameState, round: RoundId): Pick<GameState, 'display' | 'timer'> {
@@ -91,7 +112,7 @@ function roundStart(state: GameState, round: RoundId): Pick<GameState, 'display'
         timer: createTimer(R2_SELECTION_MS),
       }
     case 3:
-      return { display: hiddenQuestion(null), timer: createTimer(DEFAULT_TIMER_MS) }
+      return { display: hiddenQuestion(null), timer: createTimer(R3_SHEET_MS) }
   }
 }
 
@@ -260,33 +281,79 @@ function endRound2(state: GameState, round2: Round2State): GameState {
   }
 }
 
-type ManualAction = Extract<
-  GameAction,
-  { type: `QUESTION_${string}` | `ANSWER_${string}` | 'TIMER_SET_DURATION' | 'TIMER_RESET' }
->
+type Round3Action = Extract<GameAction, { type: `R3_${string}` }>
 
-function reduceManual(state: GameState, action: ManualAction): GameState {
-  const { display } = state
+function reduceRound3(state: GameState, action: Round3Action): GameState {
+  const { phase, matchIndex, cycle, nominations } = state.round3
+
   switch (action.type) {
-    case 'QUESTION_SELECT':
-      if (display.questionId === action.questionId) return state
-      return { ...state, display: hiddenQuestion(action.questionId) }
+    case 'R3_START_PICK':
+      if (phase !== 'idle') return state
+      return withRound3(state, { phase: 'pick_solving' }, startTimer(createTimer(R3_SHEET_MS), action.at))
 
-    case 'QUESTION_SET_VISIBLE':
-      if (display.questionId === null || display.questionVisibleOnStage === action.visible) return state
-      // The answer always starts hidden, so showing the question again can't leak it.
-      return { ...state, display: { ...hiddenQuestion(display.questionId), questionVisibleOnStage: action.visible } }
+    case 'R3_TIMEOUT':
+    case 'R3_STOP':
+      if (action.type === 'R3_TIMEOUT' && getTimerStatus(state.timer, action.at) !== 'expired') return state
+      if (phase === 'pick_solving') return withRound3(state, { phase: 'pick_nominate' })
+      if (phase === 'counter_solving') return withRound3(state, { phase: 'grading' })
+      return state
 
-    case 'ANSWER_SET_VISIBLE':
-      if (!display.questionVisibleOnStage || display.answerVisible === action.visible) return state
-      return { ...state, display: { ...display, answerVisible: action.visible } }
+    case 'R3_TOGGLE_NOMINATION': {
+      const { number } = action
+      if (phase !== 'pick_nominate' || !Number.isInteger(number) || number < 1 || number > R3_SHEET_SIZE) return state
+      const [first, second] = nominations
+      let next: [Nomination, Nomination]
+      if (first === number) next = [null, second]
+      else if (second === number) next = [first, null]
+      else if (first === null) next = [number, second]
+      else if (second === null) next = [first, number]
+      else return state // Two are declared already. One must be taken out first.
+      return { ...state, round3: { ...state.round3, nominations: next } }
+    }
 
-    case 'TIMER_SET_DURATION':
-      if (!Number.isFinite(action.durationMs) || action.durationMs <= 0) return state
-      return withTimer(state, createTimer(action.durationMs))
-    case 'TIMER_RESET':
-      return withTimer(state, resetTimer(state.timer))
+    case 'R3_START_COUNTER': {
+      if (phase !== 'pick_nominate') return state
+      const started = withRound3(state, { phase: 'counter_solving' }, startTimer(createTimer(R3_SHEET_MS), action.at))
+      return { ...started, display: { ...started.display, questionVisibleOnStage: true } }
+    }
+
+    case 'R3_GRADE': {
+      if (phase !== 'grading') return state
+      // With nothing nominated there was nothing to solve, so both sides are incorrect.
+      const graded = nominations.map(
+        (nomination, i): Round3Grade => ({
+          nomination,
+          selectorCorrect: nomination !== null && action.marks[i]!.selectorCorrect,
+          responderCorrect: nomination !== null && action.marks[i]!.responderCorrect,
+        }),
+      )
+      const { selector, responder } = getRoles(state.round3)
+      const scores = { ...state.scores }
+      for (const { selectorCorrect, responderCorrect } of graded) {
+        const points = scoreExchange(selectorCorrect, responderCorrect)
+        scores[selector] += points.selector
+        scores[responder] += points.responder
+      }
+      return withRound3(
+        { ...state, scores },
+        { phase: cycle === 1 ? 'cycle_done' : 'match_done', grades: [...state.round3.grades, ...graded] },
+      )
+    }
+
+    case 'R3_ADVANCE':
+      if (phase === 'cycle_done') return withRound3(state, { phase: 'idle', cycle: 2, nominations: [null, null] })
+      if (phase !== 'match_done') return state
+      return withRound3(
+        state,
+        // Match 1 can't be reopened from here, except by Undo.
+        matchIndex === 0 ? { ...createRound3(), matchIndex: 1 } : { phase: 'round_done' },
+      )
   }
+}
+
+/** Every Round 3 step clears the stage and the clock, unless it starts a new clock. */
+function withRound3(state: GameState, patch: Partial<Round3State>, timer = createTimer(R3_SHEET_MS)): GameState {
+  return { ...state, display: hiddenQuestion(null), timer, round3: { ...state.round3, ...patch } }
 }
 
 /** A question is on stage only while its clock runs, so a pause hides it. */
@@ -314,7 +381,7 @@ function closeQuestion(state: GameState, patch: Partial<Round1State>): GameState
 }
 
 function hiddenQuestion(questionId: string | null): DisplayState {
-  return { questionId, questionVisibleOnStage: false, answerVisible: false, scoresVisible: false }
+  return { questionId, questionVisibleOnStage: false, scoresVisible: false }
 }
 
 function withRound1(state: GameState, patch: Partial<Round1State>): GameState {

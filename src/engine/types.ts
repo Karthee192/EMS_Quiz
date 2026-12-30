@@ -18,7 +18,6 @@ export interface TimerState {
 export interface DisplayState {
   questionId: QuestionId | null
   questionVisibleOnStage: boolean
-  answerVisible: boolean
   /** Off unless the operator asks for it. Opening or closing a question turns it off again. */
   scoresVisible: boolean
 }
@@ -73,6 +72,37 @@ export interface Round2State {
   phase: Round2Phase
 }
 
+export type Round3Phase =
+  | 'idle'
+  | 'pick_solving'
+  | 'pick_nominate'
+  | 'counter_solving'
+  | 'grading'
+  | 'cycle_done'
+  | 'match_done'
+  | 'round_done'
+
+/** A question number on the selector's sheet, 1..4, or null for a missing declaration. */
+export type Nomination = number | null
+
+export interface Round3Grade {
+  nomination: Nomination
+  selectorCorrect: boolean
+  responderCorrect: boolean
+}
+
+export type Round3Marks = Pick<Round3Grade, 'selectorCorrect' | 'responderCorrect'>
+
+/** Who selects and who responds follows from the match and cycle (see round3.ts). */
+export interface Round3State {
+  matchIndex: 0 | 1
+  cycle: 1 | 2
+  phase: Round3Phase
+  nominations: [Nomination, Nomination]
+  /** Two per graded cycle of the current match, in order. */
+  grades: Round3Grade[]
+}
+
 export interface GameState {
   /** null before the first round is entered. */
   round: RoundId | null
@@ -83,6 +113,7 @@ export interface GameState {
   /** Kept when another round is entered, so coming back resumes where it stopped. */
   round1: Round1State
   round2: Round2State
+  round3: Round3State
 }
 
 /**
@@ -91,14 +122,9 @@ export interface GameState {
  */
 export type GameAction =
   | { type: 'ROUND_ENTER'; round: RoundId }
-  | { type: 'QUESTION_SELECT'; questionId: QuestionId | null }
-  | { type: 'QUESTION_SET_VISIBLE'; visible: boolean }
-  | { type: 'ANSWER_SET_VISIBLE'; visible: boolean }
   | { type: 'SCORES_SET_VISIBLE'; visible: boolean }
-  | { type: 'TIMER_SET_DURATION'; durationMs: number }
   | { type: 'TIMER_START'; at: number }
   | { type: 'TIMER_PAUSE'; at: number }
-  | { type: 'TIMER_RESET' }
   | { type: 'R1_OPEN_QUESTION'; at: number }
   | { type: 'R1_ATTEMPT_1'; at: number }
   | { type: 'R1_OPEN_RESCUE'; at: number }
@@ -117,6 +143,17 @@ export type GameAction =
   | { type: 'R2_ANSWER_TIMEOUT'; at: number }
   | { type: 'R2_GRADE'; correct: boolean }
   | { type: 'R2_END' }
+  | { type: 'R3_START_PICK'; at: number }
+  /** Ends whichever Round 3 clock is running, early. */
+  | { type: 'R3_STOP'; at: number }
+  /** Sent by the console when a Round 3 clock runs out. */
+  | { type: 'R3_TIMEOUT'; at: number }
+  /** Adds the question to the nominations, or takes it out again. */
+  | { type: 'R3_TOGGLE_NOMINATION'; number: number }
+  | { type: 'R3_START_COUNTER'; at: number }
+  | { type: 'R3_GRADE'; marks: [Round3Marks, Round3Marks] }
+  /** On to cycle 2, the next match, or the end of the round. */
+  | { type: 'R3_ADVANCE' }
   | { type: 'SCORE_ADJUST'; team: TeamId; delta: number; reason: string }
   | { type: 'SCORE_SET'; team: TeamId; value: number; reason: string }
 

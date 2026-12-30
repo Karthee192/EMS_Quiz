@@ -5,19 +5,20 @@ import { EVENT_SUBTITLE, EVENT_TITLE } from '../../config'
 import { formatScore } from '../../engine/describe'
 import { getRound1Slot } from '../../engine/round1'
 import { getReward, getSelectedTile, R2_MAX_PASSES, R2_TIERS } from '../../engine/round2'
+import { getMatch, getRoles } from '../../engine/round3'
 import { getStageContent } from '../../engine/stage'
-import type { TimerStatus } from '../../engine/timer'
 import { TEAM_IDS, type GameState, type TeamId } from '../../engine/types'
 import { getQuestion, imageUrl, referenceImagePath } from '../../questions/manifest'
 import { preloadRound } from '../../questions/preload'
 import { StageStore } from '../../store/stageStore'
 import { Board } from './Board'
+import { ExchangedQuestions, ExchangeResult, MatchView } from './Exchange'
 
 const store = new StageStore()
 
 export default function StageView() {
   const state = useSyncExternalStore(store.subscribe, store.getSnapshot)
-  const { round, round2, display, scores, timer } = state
+  const { round, round2, round3, display, scores, timer } = state
   // Re-renders this view when the clock changes or runs out.
   const countdown = useCountdown(timer)
   const content = getStageContent(state, Date.now())
@@ -50,30 +51,24 @@ export default function StageView() {
             {content === 'board' && round2.phase === 'picking' && round2.consecutivePasses > 0 && (
               <PassBadge passes={round2.consecutivePasses} />
             )}
-            {hasClock(state, countdown.status) && <StageTimer {...countdown} durationMs={timer.durationMs} />}
+            {countdown.status !== 'idle' && <StageTimer {...countdown} durationMs={timer.durationMs} />}
           </header>
 
-          {content === 'board' ? (
-            <>
-              <Board round2={round2} />
-              {display.scoresVisible && <Scoreboard scores={scores} activeTeam={turn?.team} size="strip" />}
-            </>
-          ) : question ? (
-            <>
-              <section className="flex min-h-0 gap-[2vw] px-[3vw] pb-[2vh]">
-                <QuestionImage path={question.imagePath} label="Question" className="h-full min-w-0 flex-1" />
-                {display.answerVisible && question.answerImagePath && (
-                  <QuestionImage
-                    path={question.answerImagePath}
-                    label="Answer"
-                    className="h-full min-w-0 flex-1 border-l-4 border-ink pl-[2vw]"
-                  />
-                )}
-              </section>
-              {display.scoresVisible && <Scoreboard scores={scores} activeTeam={turn?.team} size="strip" />}
-            </>
+          {content === 'scores' ? (
+            <Scoreboard scores={scores} activeTeams={turn?.teams} size="full" />
           ) : (
-            content === 'scores' && <Scoreboard scores={scores} activeTeam={turn?.team} size="full" />
+            <>
+              {content === 'board' && <Board round2={round2} />}
+              {content === 'match' && <MatchView round3={round3} />}
+              {content === 'result' && <ExchangeResult state={state} />}
+              {content === 'question' && round === 3 && <ExchangedQuestions round3={round3} />}
+              {question && (
+                <section className="min-h-0 px-[3vw] pb-[2vh]">
+                  <QuestionImage path={question.imagePath} label="Question" className="h-full w-full" />
+                </section>
+              )}
+              {display.scoresVisible && <Scoreboard scores={scores} activeTeams={turn?.teams} size="strip" />}
+            </>
           )}
         </div>
       )}
@@ -104,24 +99,26 @@ function ReferenceImage({ hidden }: { hidden: boolean }) {
   )
 }
 
-/** Whose turn it is, and what to call it: a player in Round 1, the whole team in Round 2. */
-function getTurn(state: GameState): { team: TeamId; label: string } | undefined {
-  const { round, round1, round2 } = state
-  if (round === 1 && !round1.complete) return getRound1Slot(state)
-  if (round === 2 && round2.phase !== 'round_ended') return { team: round2.turnTeam, label: round2.turnTeam }
+/** Whose turn it is, and what to call it: a player in Round 1, a team or a pairing after that. */
+function getTurn(state: GameState): { teams: readonly TeamId[]; label: string } | undefined {
+  const { round, round1, round2, round3 } = state
+  if (round === 1 && !round1.complete) {
+    const { team, label } = getRound1Slot(state)
+    return { teams: [team], label }
+  }
+  if (round === 2 && round2.phase !== 'round_ended') return { teams: [round2.turnTeam], label: round2.turnTeam }
+  if (round === 3 && round3.phase !== 'round_done') {
+    const { selector, responder } = getRoles(round3)
+    if (round3.phase === 'pick_solving') return { teams: [selector], label: selector }
+    if (round3.phase === 'counter_solving') return { teams: [responder], label: responder }
+    const { teams } = getMatch(round3)
+    return { teams, label: teams.join('–') }
+  }
   return undefined
 }
 
-/** Rounds 1 and 2 have a clock only while someone is on it. */
-function hasClock({ round, round2 }: GameState, status: TimerStatus): boolean {
-  if (round === null) return false
-  if (round === 3) return true
-  if (round === 2 && round2.phase === 'picking') return status !== 'idle'
-  return status === 'running' || status === 'paused'
-}
-
 function describeProgress(state: GameState): string {
-  const { round, round1, round2 } = state
+  const { round, round1, round2, round3 } = state
   if (round === null) return ''
   if (round === 1) {
     if (round1.complete) return 'Round 1 complete'
@@ -135,7 +132,9 @@ function describeProgress(state: GameState): string {
     const { label, penalty } = R2_TIERS[tile.tier]
     return `Round 2 · Tile ${tile.index + 1} · ${label} · +${getReward(tile.tier, round2.consecutivePasses)} or \u2212${penalty}`
   }
-  return `Round ${round}`
+  if (round3.phase === 'round_done') return 'Round 3 complete'
+  const { teams, sittingOut } = getMatch(round3)
+  return `Round 3 · Match ${round3.matchIndex + 1}: ${teams.join(' vs ')} · Cycle ${round3.cycle} of 2 · ${sittingOut.join(' and ')} sit out`
 }
 
 function PassBadge({ passes }: { passes: number }) {
@@ -169,16 +168,16 @@ function StageTimer({ clock, remainingMs, status, durationMs }: TimerProps) {
 
 interface ScoreboardProps {
   scores: GameState['scores']
-  activeTeam: TeamId | undefined
+  activeTeams: readonly TeamId[] | undefined
   size: 'strip' | 'full'
 }
 
-function Scoreboard({ scores, activeTeam, size }: ScoreboardProps) {
+function Scoreboard({ scores, activeTeams, size }: ScoreboardProps) {
   const full = size === 'full'
   return (
     <ol className={`grid grid-cols-4 divide-x divide-edge ${full ? 'row-span-2' : ''}`}>
       {TEAM_IDS.map((team) => {
-        const active = team === activeTeam
+        const active = activeTeams?.includes(team) ?? false
         return (
           <li
             key={team}

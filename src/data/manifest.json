@@ -28,6 +28,22 @@
     { "id": "R2Q9", "round": 2, "imagePath": "questions/r2/R2Q9.png", "answerImagePath": "questions/r2/R2Q9_A.png", "meta": { "tier": "hard" } },
     { "id": "R2Q10", "round": 2, "imagePath": "questions/r2/R2Q10.png", "answerImagePath": "questions/r2/R2Q10_A.png", "meta": { "tier": "hard" } },
     { "id": "R2Q11", "round": 2, "imagePath": "questions/r2/R2Q11.png", "answerImagePath": "questions/r2/R2Q11_A.png", "meta": { "tier": "hard" } },
-    { "id": "R2Q12", "round": 2, "imagePath": "questions/r2/R2Q12.png", "answerImagePath": "questions/r2/R2Q12_A.png", "meta": { "tier": "hard" } }
+    { "id": "R2Q12", "round": 2, "imagePath": "questions/r2/R2Q12.png", "answerImagePath": "questions/r2/R2Q12_A.png", "meta": { "tier": "hard" } },
+    { "id": "R3A1", "round": 3, "imagePath": "questions/r3/R3A1.png", "answerImagePath": "questions/r3/R3A1_A.png" },
+    { "id": "R3A2", "round": 3, "imagePath": "questions/r3/R3A2.png", "answerImagePath": "questions/r3/R3A2_A.png" },
+    { "id": "R3A3", "round": 3, "imagePath": "questions/r3/R3A3.png", "answerImagePath": "questions/r3/R3A3_A.png" },
+    { "id": "R3A4", "round": 3, "imagePath": "questions/r3/R3A4.png", "answerImagePath": "questions/r3/R3A4_A.png" },
+    { "id": "R3D1", "round": 3, "imagePath": "questions/r3/R3D1.png", "answerImagePath": "questions/r3/R3D1_A.png" },
+    { "id": "R3D2", "round": 3, "imagePath": "questions/r3/R3D2.png", "answerImagePath": "questions/r3/R3D2_A.png" },
+    { "id": "R3D3", "round": 3, "imagePath": "questions/r3/R3D3.png", "answerImagePath": "questions/r3/R3D3_A.png" },
+    { "id": "R3D4", "round": 3, "imagePath": "questions/r3/R3D4.png", "answerImagePath": "questions/r3/R3D4_A.png" },
+    { "id": "R3B1", "round": 3, "imagePath": "questions/r3/R3B1.png", "answerImagePath": "questions/r3/R3B1_A.png" },
+    { "id": "R3B2", "round": 3, "imagePath": "questions/r3/R3B2.png", "answerImagePath": "questions/r3/R3B2_A.png" },
+    { "id": "R3B3", "round": 3, "imagePath": "questions/r3/R3B3.png", "answerImagePath": "questions/r3/R3B3_A.png" },
+    { "id": "R3B4", "round": 3, "imagePath": "questions/r3/R3B4.png", "answerImagePath": "questions/r3/R3B4_A.png" },
+    { "id": "R3C1", "round": 3, "imagePath": "questions/r3/R3C1.png", "answerImagePath": "questions/r3/R3C1_A.png" },
+    { "id": "R3C2", "round": 3, "imagePath": "questions/r3/R3C2.png", "answerImagePath": "questions/r3/R3C2_A.png" },
+    { "id": "R3C3", "round": 3, "imagePath": "questions/r3/R3C3.png", "answerImagePath": "questions/r3/R3C3_A.png" },
+    { "id": "R3C4", "round": 3, "imagePath": "questions/r3/R3C4.png", "answerImagePath": "questions/r3/R3C4_A.png" }
   ]
 }

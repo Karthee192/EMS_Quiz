@@ -6,13 +6,12 @@ import { downloadSession } from '../../store/export'
 import { ImageCheckPanel } from './ImageCheckPanel'
 import { LogPanel } from './LogPanel'
 import { matchShortcut } from './shortcuts'
-import { QuestionPanel } from './QuestionPanel'
 import { Round1Panel } from './Round1Panel'
 import { Round2Panel } from './Round2Panel'
+import { Round3Panel } from './Round3Panel'
 import { RoundTabs } from './RoundTabs'
 import { ScorePanel } from './ScorePanel'
 import { StagePanel } from './StagePanel'
-import { TimerPanel } from './TimerPanel'
 
 const store = new ControlStore()
 
@@ -76,17 +75,13 @@ export default function ControlView() {
       <main className="grid gap-5 p-5 lg:grid-cols-[minmax(0,3fr)_minmax(22rem,2fr)]">
         <div className="flex flex-col gap-5">
           <RoundTabs state={state} dispatch={store.dispatch} />
-          {state.round === 1 ? (
-            <Round1Panel state={state} dispatch={store.dispatch} />
-          ) : state.round === 2 ? (
-            <Round2Panel state={state} dispatch={store.dispatch} />
-          ) : (
-            <QuestionPanel state={state} dispatch={store.dispatch} />
-          )}
+          {state.round === null && <p className="rounded-lg bg-panel p-4 text-quiet">Choose a round to begin.</p>}
+          {state.round === 1 && <Round1Panel state={state} dispatch={store.dispatch} />}
+          {state.round === 2 && <Round2Panel state={state} dispatch={store.dispatch} />}
+          {state.round === 3 && <Round3Panel state={state} dispatch={store.dispatch} />}
         </div>
         <div className="flex flex-col gap-5">
           <StagePanel state={state} dispatch={store.dispatch} />
-          {state.round === 3 && <TimerPanel timer={state.timer} dispatch={store.dispatch} />}
           <ScorePanel scores={state.scores} dispatch={store.dispatch} />
           <LogPanel log={log} />
         </div>

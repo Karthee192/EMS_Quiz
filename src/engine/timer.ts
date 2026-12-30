@@ -36,11 +36,6 @@ export function pauseTimer(timer: TimerState, now: number): TimerState {
   return { ...timer, timerEndsAt: null, pausedRemainingMs: getRemainingMs(timer, now) }
 }
 
-export function resetTimer(timer: TimerState): TimerState {
-  if (isIdle(timer)) return timer
-  return createTimer(timer.durationMs)
-}
-
 /** Rounds up, so 0:00 appears exactly when time is up and not a second early. */
 export function formatClock(remainingMs: number): string {
   const total = Math.ceil(remainingMs / 1000)

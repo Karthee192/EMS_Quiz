@@ -12,9 +12,12 @@ export function StagePanel({ state, dispatch }: Props) {
   const { questionId, scoresVisible } = state.display
   const content = getStageContent(state, Date.now())
   const toggle: GameAction = { type: 'SCORES_SET_VISIBLE', visible: !scoresVisible }
+  const withScores = scoresVisible ? ' with scores' : ''
   const label = {
-    board: `Board${scoresVisible ? ' with scores' : ''}`,
-    question: `${questionId}${scoresVisible ? ' with scores' : ''}`,
+    board: `Board${withScores}`,
+    match: `Match and clock${withScores}`,
+    result: `Result of the exchange${withScores}`,
+    question: `${questionId ?? 'Exchanged questions'}${withScores}`,
     scores: 'Scores',
     reference: 'Reference image',
   }[content]

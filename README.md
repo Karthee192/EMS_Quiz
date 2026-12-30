@@ -51,6 +51,7 @@ src/
   engine/                    Pure game logic. No React, no browser storage.
     types.ts                 State, actions, log
     reducer.ts               Every state transition, score and clock change
+    round3.ts                Round 3 matches, roles, scoring matrix and lookups
     round2.ts                Round 2 tiers, tiles, limits and lookups
     timeout.ts               What a clock reaching zero means in each round
     round1.ts                Round 1 turn order, times, points and lookups
@@ -80,13 +81,15 @@ tests/
 
 ## What the stage shows
 
-One of four things, decided in `src/engine/stage.ts`:
+Decided in `src/engine/stage.ts`:
 
 1. **The question**, while its clock runs.
 2. **The scores**, only when the operator presses **Show scores** (S). Under a question or the Round 2
    board they appear as a strip. They turn off again whenever a question opens or closes.
 3. **The Round 2 board**, once the operator starts a team's selection, with the value of `p` once a team has passed.
-4. **The reference image** at all other times: before and between questions, after a timeout, during a
+4. **The Round 3 match**: the two roles while the selector works, and each question's result once the
+   grades are committed.
+5. **The reference image** at all other times: before and between questions, after a timeout, during a
    pause, from the end of a question until the next team's
    selection is started, and when a round ends.
 
@@ -134,8 +137,36 @@ Tiles 1 to 12 follow the order of the Round 2 entries in `manifest.json`. Each n
 `easy`, `intermediate` or `hard`, with four of each. Don't edit the manifest during an event.
 On `/stage` no tile carries a question id, answer or file name.
 
+## Round 3
+
+Match 1 is A vs D, match 2 is B vs C. Each has two cycles, with the roles swapped for the second.
+
+| Key | Step | Allowed when |
+| --- | --- | --- |
+| T | Start Pick & Solve (2:30), questions stay hidden | Start of a cycle |
+| E | End & Enter Nominations | Selector's clock running |
+| 1 to 4 | Nominate a question, or take it out | Entering nominations |
+| T | Start Counter-Solve (2:30), shows both questions | Entering nominations |
+| E | End & Grade | Responder's clock running |
+| N | Swap to Cycle 2, next match, or finish | Grades committed |
+
+Either clock running out does the same as E. Grading is done with the mouse: mark both teams on both
+questions, then **Commit Grades**. All four marks count as one step for Undo.
+
+| Selector | Responder | Selector gets | Responder gets |
+| --- | --- | --- | --- |
+| Correct | Incorrect | +8 | 0 |
+| Correct | Correct | +5 | +8 |
+| Incorrect | Incorrect | −3 | 0 |
+| Incorrect | Correct | −5 | +10 |
+
+A blank nomination counts as incorrect for both teams, because there is nothing to hand over.
+
+Each team has its own sheet of four. Question 2 on team A's sheet is `R3A2`, in
+`public/questions/r3/R3A2.png`, with its answer in `R3A2_A.png`.
+
 ## Adding a round
 
-Follow Rounds 1 and 2: add the round's actions to `GameAction`, handle them in `reducer.ts`, list the ones Undo
+Follow the existing rounds: add the round's actions to `GameAction`, handle them in `reducer.ts`, list the ones Undo
 should take back in `UNDOABLE` in `session.ts`, and give it a panel in `views/control/`. Raise `VERSION`
 in `persistence.ts` whenever the saved state changes shape. For Round 4, add `4` to `ROUND_IDS`.

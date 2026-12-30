@@ -233,7 +233,6 @@ describe('guards', () => {
     expect(can({ type: 'R2_GRADE', correct: true })).toBe(false)
     expect(can({ type: 'R2_END' })).toBe(false)
     expect(can({ type: 'ROUND_ENTER', round: 1 })).toBe(false)
-    expect(can({ type: 'TIMER_RESET' })).toBe(false)
     g.attempt().incorrect()
     expect(can({ type: 'R2_PICK', tileIndex: EASY, at: g.now })).toBe(false)
     expect(can({ type: 'R2_PICK', tileIndex: 12, at: g.now })).toBe(false)

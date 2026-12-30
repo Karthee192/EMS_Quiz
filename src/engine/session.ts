@@ -7,8 +7,8 @@ import type { GameAction, GameState, LogAction, LogEntry, Session } from './type
 const SCORE_OVERRIDES: ReadonlySet<LogAction['type']> = new Set<LogAction['type']>(['SCORE_ADJUST', 'SCORE_SET'])
 
 /**
- * Deliberate steps that Undo can take back, newest first. Pause, resume and show/hide have
- * their own buttons. Running out of time to answer isn't a decision, so undoing past it takes
+ * Deliberate steps that Undo can take back, newest first. Pause, resume, show/hide
+ * and nominations have their own buttons. Running out of time to answer isn't a decision, so undoing past it takes
  * back the opening. Running out of time to pick costs the turn, so that can be undone.
  */
 const UNDOABLE: ReadonlySet<LogAction['type']> = new Set<LogAction['type']>([
@@ -26,6 +26,11 @@ const UNDOABLE: ReadonlySet<LogAction['type']> = new Set<LogAction['type']>([
   'R2_ATTEMPT',
   'R2_GRADE',
   'R2_END',
+  'R3_START_PICK',
+  'R3_STOP',
+  'R3_START_COUNTER',
+  'R3_GRADE',
+  'R3_ADVANCE',
 ])
 
 export function createSession(startedAt: number): Session {

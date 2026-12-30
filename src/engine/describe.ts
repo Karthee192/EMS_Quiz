@@ -1,7 +1,9 @@
+import { reduce } from './reducer'
 import { getRound1Slot, R1_RESCUE_POINTS, R1_SOLO_POINTS } from './round1'
 import { getReward, getSelectedTile, R2_MAX_PASSES, R2_TIERS } from './round2'
+import { getRoles } from './round3'
 import { getRemainingMs } from './timer'
-import type { GameAction, GameState } from './types'
+import type { GameAction, GameState, Nomination, TeamId } from './types'
 
 /** Uses a true minus sign, which lines up with tabular figures and reads at distance. */
 export const formatScore = (n: number) => String(n).replace('-', '\u2212')
@@ -14,25 +16,18 @@ export function describeAction(action: GameAction, before: GameState): string {
   const { turnTeam, consecutivePasses, tiles } = before.round2
   const passes = consecutivePasses + 1
   const passResult = `${passes} in a row${passes >= R2_MAX_PASSES ? ', Round 2 ended' : ''}`
+  const { matchIndex, cycle, nominations } = before.round3
+  const { selector, responder } = getRoles(before.round3)
+  const solver = before.round3.phase === 'pick_solving' ? selector : responder
   switch (action.type) {
     case 'ROUND_ENTER':
       return `Entered round ${action.round}`
-    case 'QUESTION_SELECT':
-      return action.questionId ? `Selected ${action.questionId}` : 'Cleared question'
-    case 'QUESTION_SET_VISIBLE':
-      return action.visible ? 'Showed question' : 'Hid question'
-    case 'ANSWER_SET_VISIBLE':
-      return action.visible ? 'Revealed answer' : 'Hid answer'
     case 'SCORES_SET_VISIBLE':
       return action.visible ? 'Showed scores' : 'Hid scores'
-    case 'TIMER_SET_DURATION':
-      return `Timer set to ${action.durationMs / 1000}s`
     case 'TIMER_START':
-      return before.timer.pausedRemainingMs === null ? 'Timer started' : 'Timer resumed'
+      return 'Timer resumed'
     case 'TIMER_PAUSE':
       return 'Timer paused'
-    case 'TIMER_RESET':
-      return 'Timer reset'
     case 'R1_OPEN_QUESTION':
       return `${slot.label} opened ${slot.questionId}`
     case 'R1_ATTEMPT_1':
@@ -72,6 +67,27 @@ export function describeAction(action: GameAction, before: GameState): string {
     }
     case 'R2_END':
       return 'Round 2 ended by the operator'
+    case 'R3_START_PICK':
+      return `Match ${matchIndex + 1} cycle ${cycle}: Team ${selector} picking and solving`
+    case 'R3_STOP':
+      return `Team ${solver} stopped, ${secondsLeft(before, action.at)} left`
+    case 'R3_TIMEOUT':
+      return `Team ${solver} solving time ran out`
+    case 'R3_TOGGLE_NOMINATION':
+      return `Team ${selector} nomination ${nominations.includes(action.number) ? 'removed' : 'added'}: question ${action.number}`
+    case 'R3_START_COUNTER':
+      return `Team ${responder} solving Team ${selector}'s ${nominations.map(nameNomination).join(' and ')}`
+    case 'R3_GRADE': {
+      const after = reduce(before, action)
+      const results = after.round3.grades.slice(-2).map(
+        (g) => `${nameNomination(g.nomination)} ${selector} ${g.selectorCorrect ? 'right' : 'wrong'}, ${responder} ${g.responderCorrect ? 'right' : 'wrong'}`,
+      )
+      const change = (team: TeamId) => `Team ${team} ${signed(after.scores[team] - before.scores[team])}`
+      return `${results.join('; ')}: ${change(selector)}, ${change(responder)}`
+    }
+    case 'R3_ADVANCE':
+      if (before.round3.phase === 'cycle_done') return `Match ${matchIndex + 1}: roles swapped for cycle 2`
+      return matchIndex === 0 ? 'Match 1 locked, on to match 2' : 'Round 3 completed'
     case 'SCORE_ADJUST':
       return `Team ${action.team} ${signed(action.delta)}`
     case 'SCORE_SET':
@@ -80,3 +96,5 @@ export function describeAction(action: GameAction, before: GameState): string {
 }
 
 const secondsLeft = (state: GameState, at: number) => `${(getRemainingMs(state.timer, at) / 1000).toFixed(1)}s`
+
+export const nameNomination = (nomination: Nomination) => (nomination === null ? 'blank' : `Q${nomination}`)

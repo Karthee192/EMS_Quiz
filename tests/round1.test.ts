@@ -218,15 +218,10 @@ describe('guards', () => {
     expect(allowed()).toBe('next')
   })
 
-  it('blocks free timer, question and answer controls, and leaving mid-question', () => {
+  it('blocks leaving mid-question', () => {
     const g = new Game().open()
     const before = g.state
-    g.send({ type: 'TIMER_RESET' })
-    g.send({ type: 'TIMER_SET_DURATION', durationMs: 5000 })
-    g.send({ type: 'QUESTION_SELECT', questionId: 'R1Q9' })
-    g.send({ type: 'ANSWER_SET_VISIBLE', visible: true })
-    g.send({ type: 'ROUND_ENTER', round: 2 })
-    expect(g.state).toBe(before)
+    expect(g.send({ type: 'ROUND_ENTER', round: 2 }).state).toBe(before)
   })
 
   it('resumes where it stopped after a visit to another round', () => {
