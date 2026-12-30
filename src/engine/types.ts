@@ -15,11 +15,21 @@ export interface TimerState {
   pausedRemainingMs: number | null
 }
 
+/** The outcome of the answer graded last, announced on stage in Rounds 1 and 2. */
+export interface Verdict {
+  correct: boolean
+  /** Who answered: a player such as "A1", or "Team B". */
+  who: string
+  points: number
+}
+
 export interface DisplayState {
   questionId: QuestionId | null
   questionVisibleOnStage: boolean
   /** Off unless the operator asks for it. Opening or closing a question turns it off again. */
   scoresVisible: boolean
+  /** Stays until the next step, or until the scores have been shown. */
+  verdict: Verdict | null
 }
 
 /**

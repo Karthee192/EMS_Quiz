@@ -169,6 +169,29 @@ describe('what the stage shows', () => {
     expect(g.attempt1().onStage).toBe('reference')
   })
 
+  it('announces each verdict until the next step', () => {
+    const g = new Game().open().attempt1().incorrect()
+    expect(g.onStage).toBe('verdict')
+    expect(g.state.display.verdict).toEqual({ correct: false, who: 'A1', points: 0 })
+    expect(g.rescue().onStage).toBe('question')
+    expect(g.attempt2().onStage).toBe('reference')
+    g.correct()
+    expect(g.onStage).toBe('verdict')
+    expect(g.state.display.verdict).toEqual({ correct: true, who: 'Team A', points: 5 })
+    expect(g.next().onStage).toBe('reference')
+  })
+
+  it('goes from verdict to scores to the reference image', () => {
+    const g = new Game().open().attempt1().correct()
+    expect(g.onStage).toBe('verdict')
+    expect(g.scores(true).onStage).toBe('scores')
+    expect(g.scores(false).onStage).toBe('reference')
+  })
+
+  it('drops the verdict when its grade is undone', () => {
+    expect(new Game().open().attempt1().correct().undo().onStage).toBe('reference')
+  })
+
   it('keeps showing the scores while a wrong grade is undone', () => {
     const g = new Game().open().attempt1().correct().scores(true).undo()
     expect(g.state.scores.A).toBe(0)

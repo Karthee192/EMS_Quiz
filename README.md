@@ -51,6 +51,7 @@ src/
   engine/                    Pure game logic. No React, no browser storage.
     types.ts                 State, actions, log
     reducer.ts               Every state transition, score and clock change
+    standings.ts             Leaderboard ranking
     round3.ts                Round 3 matches, roles, scoring matrix and lookups
     round2.ts                Round 2 tiers, tiles, limits and lookups
     timeout.ts               What a clock reaching zero means in each round
@@ -81,17 +82,21 @@ tests/
 
 ## What the stage shows
 
-Decided in `src/engine/stage.ts`:
+Decided in `src/engine/stage.ts`. While a team is on the clock:
 
-1. **The question**, while its clock runs.
-2. **The scores**, only when the operator presses **Show scores** (S). Under a question or the Round 2
-   board they appear as a strip. They turn off again whenever a question opens or closes.
-3. **The Round 2 board**, once the operator starts a team's selection, with the value of `p` once a team has passed.
-4. **The Round 3 match**: the two roles while the selector works, and each question's result once the
-   grades are committed.
-5. **The reference image** at all other times: before and between questions, after a timeout, during a
-   pause, from the end of a question until the next team's
-   selection is started, and when a round ends.
+- **The question**, the **Round 2 board** (with `p` once a team has passed), or the **Round 3 roles**.
+
+Once the clock stops:
+
+- **The verdict**: an animated CORRECT ANSWER or INCORRECT ANSWER as soon as a Round 1 or 2 answer is
+  graded, or Round 3's result for both questions. It stays until the next step.
+- **The leaderboard**, only when the operator presses **Show scores** (S). Level teams share a rank.
+  While a team is on the clock, the same button shows a strip of scores along the bottom instead.
+- **The reference image** at all other times: before play, while an answer is being graded, between
+  questions, during a pause, and when a round ends.
+
+If the stage laptop is set to reduce motion (in Windows, **Animation effects** off), everything appears
+without animation.
 
 ## Round 1
 
@@ -130,8 +135,8 @@ Keys are ignored while typing in a box. Answers can be previewed on the console 
 `p` counts passes in a row across all teams, and a selection timeout counts as a pass. Grading any tile
 resets it to 0. The round ends at `p = 8`, when all 12 tiles are played, or when the operator ends it.
 
-After a pass or a selection timeout, the next team's 10 s start by themselves. After a question, the
-stage stays on the reference image: grade the answer, then press T when the next team should choose.
+After a pass or a selection timeout, the next team's 10 s start by themselves. After a question,
+grade the answer, then press T when the next team should choose.
 
 Tiles 1 to 12 follow the order of the Round 2 entries in `manifest.json`. Each needs a `meta.tier` of
 `easy`, `intermediate` or `hard`, with four of each. Don't edit the manifest during an event.

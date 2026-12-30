@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createSession, dispatch, getUndoTarget, replayStates, undo } from '../src/engine/session'
+import { getStandings } from '../src/engine/standings'
 import { createTimer, formatClock, getRemainingMs, getTimerStatus, pauseTimer, startTimer } from '../src/engine/timer'
 import type { GameAction, Session } from '../src/engine/types'
 import { parseManifest } from '../src/questions/manifest'
@@ -58,6 +59,21 @@ describe('timer', () => {
   })
   it('shows 0:00 only once time is really up', () => {
     expect([60_000, 59_999, 59_000, 1, 0].map(formatClock)).toEqual(['1:00', '1:00', '0:59', '0:01', '0:00'])
+  })
+})
+
+describe('standings', () => {
+  const list = (scores: Record<'A' | 'B' | 'C' | 'D', number>) =>
+    getStandings(scores)
+      .sort((a, b) => a.position - b.position)
+      .map((s) => `${s.rank}${s.team}`)
+      .join(' ')
+  it('ranks by score, below zero included', () => {
+    expect(list({ A: -8, B: 30, C: -3, D: 12 })).toBe('1B 2D 3C 4A')
+  })
+  it('gives level teams the same rank', () => {
+    expect(list({ A: 5, B: 20, C: 20, D: 5 })).toBe('1B 1C 3A 3D')
+    expect(list({ A: 0, B: 0, C: 0, D: 0 })).toBe('1A 1B 1C 1D')
   })
 })
 

@@ -22,6 +22,7 @@ import type {
   RoundId,
   TeamId,
   TimerState,
+  Verdict,
 } from './types'
 
 export function createInitialState(): GameState {
@@ -51,7 +52,8 @@ export function reduce(state: GameState, action: GameAction): GameState {
 
     case 'SCORES_SET_VISIBLE':
       if (state.display.scoresVisible === action.visible) return state
-      return { ...state, display: { ...state.display, scoresVisible: action.visible } }
+      // The leaderboard follows the verdict, so hiding it returns to the reference image.
+      return { ...state, display: { ...state.display, scoresVisible: action.visible, verdict: null } }
 
     // Pausing works in every round. Clocks are started by the rounds' own steps.
     case 'TIMER_PAUSE':
@@ -153,22 +155,19 @@ function reduceRound1(state: GameState, action: Round1Action): GameState {
       return closeQuestion(state, { phase: 'rescue_attempted' })
 
     case 'R1_GRADE': {
-      const { team } = getRound1Slot(state)
-      if (phase === 'solo_attempted' && soloFailure !== 'incorrect') {
-        return action.correct
-          ? withRound1(withScore(state, team, state.scores[team] + R1_SOLO_POINTS), {
-              phase: 'resolved',
-              soloFailure: null,
-            })
-          : withRound1(state, { soloFailure: 'incorrect' })
-      }
-      if (phase === 'rescue_attempted') {
-        const scored = action.correct
-          ? withScore(state, team, state.scores[team] + R1_RESCUE_POINTS)
-          : state
-        return withRound1(scored, { phase: 'resolved' })
-      }
-      return state
+      const { team, label } = getRound1Slot(state)
+      const solo = phase === 'solo_attempted' && soloFailure !== 'incorrect'
+      if (!solo && phase !== 'rescue_attempted') return state
+      const points = action.correct ? (solo ? R1_SOLO_POINTS : R1_RESCUE_POINTS) : 0
+      const graded = withVerdict(withScore(state, team, state.scores[team] + points), {
+        correct: action.correct,
+        who: solo ? label : `Team ${team}`,
+        points,
+      })
+      // A wrong solo answer leaves the question open for the team's rescue.
+      return solo && !action.correct
+        ? withRound1(graded, { soloFailure: 'incorrect' })
+        : withRound1(graded, { phase: 'resolved', soloFailure: solo ? null : soloFailure })
     }
 
     case 'R1_NEXT_QUESTION': {
@@ -244,10 +243,7 @@ function reduceRound2(state: GameState, action: Round2Action): GameState {
       if (phase !== 'grading' || !tile) return state
       // Passes raise the reward only. The penalty is fixed for the tier.
       const points = action.correct ? getReward(tile.tier, consecutivePasses) : -R2_TIERS[tile.tier].penalty
-      const scored = {
-        ...withScore(state, turnTeam, state.scores[turnTeam] + points),
-        display: hiddenQuestion(null),
-      }
+      const scored = withScore(state, turnTeam, state.scores[turnTeam] + points)
       const graded: Round2State = {
         ...state.round2,
         consecutivePasses: 0,
@@ -255,7 +251,8 @@ function reduceRound2(state: GameState, action: Round2Action): GameState {
         tiles: tiles.map((t) => (t === tile ? { ...t, locked: true } : t)),
       }
       // After a question, the next team's clock waits for the operator.
-      return graded.tiles.every((t) => t.locked) ? endRound2(scored, graded) : nextTurn(scored, graded)
+      const next = graded.tiles.every((t) => t.locked) ? endRound2(scored, graded) : nextTurn(scored, graded)
+      return withVerdict(next, { correct: action.correct, who: `Team ${turnTeam}`, points })
     }
 
     case 'R2_END':
@@ -366,7 +363,7 @@ function followClock(before: GameState, after: GameState): GameState {
 function openQuestion(state: GameState, phase: Round1State['phase'], durationMs: number, at: number): GameState {
   return {
     ...withRound1(state, { phase }),
-    display: { ...state.display, questionVisibleOnStage: true, scoresVisible: false },
+    display: { ...hiddenQuestion(state.display.questionId), questionVisibleOnStage: true },
     timer: startTimer(createTimer(durationMs), at),
   }
 }
@@ -381,7 +378,12 @@ function closeQuestion(state: GameState, patch: Partial<Round1State>): GameState
 }
 
 function hiddenQuestion(questionId: string | null): DisplayState {
-  return { questionId, questionVisibleOnStage: false, scoresVisible: false }
+  return { questionId, questionVisibleOnStage: false, scoresVisible: false, verdict: null }
+}
+
+/** Clears the stage for the verdict, including any scores left showing. */
+function withVerdict(state: GameState, verdict: Verdict): GameState {
+  return { ...state, display: { ...hiddenQuestion(state.display.questionId), verdict } }
 }
 
 function withRound1(state: GameState, patch: Partial<Round1State>): GameState {

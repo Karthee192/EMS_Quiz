@@ -13,6 +13,8 @@ import { preloadRound } from '../../questions/preload'
 import { StageStore } from '../../store/stageStore'
 import { Board } from './Board'
 import { ExchangedQuestions, ExchangeResult, MatchView } from './Exchange'
+import { Leaderboard } from './Leaderboard'
+import { VerdictView } from './VerdictView'
 
 const store = new StageStore()
 
@@ -24,6 +26,8 @@ export default function StageView() {
   const content = getStageContent(state, Date.now())
   const question = content === 'question' ? getQuestion(display.questionId) : undefined
   const turn = getTurn(state)
+  // The others fill the whole screen by themselves.
+  const isFramed = content !== 'reference' && content !== 'verdict' && content !== 'scores'
 
   useEffect(() => {
     document.title = 'Stage | Mathematics Quiz'
@@ -35,7 +39,9 @@ export default function StageView() {
   return (
     <main className="relative h-full cursor-none overflow-hidden bg-white text-ink">
       <ReferenceImage hidden={content !== 'reference'} />
-      {content !== 'reference' && (
+      {content === 'verdict' && display.verdict && <VerdictView verdict={display.verdict} />}
+      {content === 'scores' && <Leaderboard scores={scores} caption={describeProgress(state)} />}
+      {isFramed && (
         <div className="grid h-full grid-rows-[19vh_minmax(0,1fr)_auto]">
           <header className="flex items-center gap-[3vw] px-[3vw]">
             {turn && (
@@ -54,22 +60,16 @@ export default function StageView() {
             {countdown.status !== 'idle' && <StageTimer {...countdown} durationMs={timer.durationMs} />}
           </header>
 
-          {content === 'scores' ? (
-            <Scoreboard scores={scores} activeTeams={turn?.teams} size="full" />
-          ) : (
-            <>
-              {content === 'board' && <Board round2={round2} />}
-              {content === 'match' && <MatchView round3={round3} />}
-              {content === 'result' && <ExchangeResult state={state} />}
-              {content === 'question' && round === 3 && <ExchangedQuestions round3={round3} />}
-              {question && (
-                <section className="min-h-0 px-[3vw] pb-[2vh]">
-                  <QuestionImage path={question.imagePath} label="Question" className="h-full w-full" />
-                </section>
-              )}
-              {display.scoresVisible && <Scoreboard scores={scores} activeTeams={turn?.teams} size="strip" />}
-            </>
+          {content === 'board' && <Board round2={round2} />}
+          {content === 'match' && <MatchView round3={round3} />}
+          {content === 'result' && <ExchangeResult state={state} />}
+          {content === 'question' && round === 3 && <ExchangedQuestions round3={round3} />}
+          {question && (
+            <section className="min-h-0 px-[3vw] pb-[2vh]">
+              <QuestionImage path={question.imagePath} label="Question" className="h-full w-full" />
+            </section>
           )}
+          {display.scoresVisible && <ScoreStrip scores={scores} activeTeams={turn?.teams} />}
         </div>
       )}
     </main>
@@ -166,16 +166,15 @@ function StageTimer({ clock, remainingMs, status, durationMs }: TimerProps) {
   )
 }
 
-interface ScoreboardProps {
+interface ScoreStripProps {
   scores: GameState['scores']
   activeTeams: readonly TeamId[] | undefined
-  size: 'strip' | 'full'
 }
 
-function Scoreboard({ scores, activeTeams, size }: ScoreboardProps) {
-  const full = size === 'full'
+/** Scores along the bottom while a team is on the clock. */
+function ScoreStrip({ scores, activeTeams }: ScoreStripProps) {
   return (
-    <ol className={`grid grid-cols-4 divide-x divide-edge ${full ? 'row-span-2' : ''}`}>
+    <ol className="grid grid-cols-4 divide-x divide-edge">
       {TEAM_IDS.map((team) => {
         const active = activeTeams?.includes(team) ?? false
         return (
@@ -183,16 +182,12 @@ function Scoreboard({ scores, activeTeams, size }: ScoreboardProps) {
             key={team}
             data-testid={`score-${team}`}
             aria-current={active || undefined}
-            className={`flex min-w-0 items-center justify-center font-bold ${
+            className={`flex min-w-0 items-center justify-center gap-[1.5vw] py-[1.2vh] leading-none font-bold ${
               active ? 'bg-caution text-ink' : 'bg-ink text-white'
-            } ${full ? 'flex-col gap-[2vh]' : 'gap-[1.5vw] py-[1.2vh]'}`}
+            }`}
           >
-            <span className={`${active ? '' : 'text-caution'} ${full ? 'text-[10vh]' : 'text-[6vh]'} leading-none`}>
-              {team}
-            </span>
-            <span className={`tabular-nums ${full ? 'text-[min(24vh,9vw)]' : 'text-[8vh]'} leading-none`}>
-              {formatScore(scores[team])}
-            </span>
+            <span className={`text-[6vh] ${active ? '' : 'text-caution'}`}>{team}</span>
+            <span className="text-[8vh] tabular-nums">{formatScore(scores[team])}</span>
           </li>
         )
       })}

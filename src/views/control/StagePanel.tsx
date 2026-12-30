@@ -9,16 +9,17 @@ interface Props {
 
 export function StagePanel({ state, dispatch }: Props) {
   useCountdown(state.timer) // Re-renders this panel when the clock runs out.
-  const { questionId, scoresVisible } = state.display
+  const { questionId, scoresVisible, verdict } = state.display
   const content = getStageContent(state, Date.now())
   const toggle: GameAction = { type: 'SCORES_SET_VISIBLE', visible: !scoresVisible }
   const withScores = scoresVisible ? ' with scores' : ''
   const label = {
+    question: `${questionId ?? 'Exchanged questions'}${withScores}`,
     board: `Board${withScores}`,
     match: `Match and clock${withScores}`,
-    result: `Result of the exchange${withScores}`,
-    question: `${questionId ?? 'Exchanged questions'}${withScores}`,
-    scores: 'Scores',
+    verdict: verdict?.correct ? 'Correct answer' : 'Incorrect answer',
+    result: 'Result of the exchange',
+    scores: 'Leaderboard',
     reference: 'Reference image',
   }[content]
 

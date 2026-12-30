@@ -104,6 +104,12 @@ describe('one mini-cycle', () => {
     expect(g.toggle(1).toggle(3).counter().expire().r3.phase).toBe('grading')
   })
 
+  it('puts the leaderboard over the result, and the result back after it', () => {
+    const g = new Game().cycle('++', '--').send({ type: 'SCORES_SET_VISIBLE', visible: true })
+    expect(g.onStage).toBe('scores')
+    expect(g.send({ type: 'SCORES_SET_VISIBLE', visible: false }).onStage).toBe('result')
+  })
+
   it('has every sheet question in the manifest', () => {
     expect(R3_QUESTION_IDS).toHaveLength(16)
     for (const id of R3_QUESTION_IDS) expect(getQuestion(id)?.round).toBe(3)

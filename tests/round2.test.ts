@@ -87,7 +87,7 @@ describe('turns and clocks', () => {
     g.pick(EASY).attempt().correct()
     expect(g.r2).toMatchObject({ phase: 'picking', turnTeam: 'C' })
     expect(g.left).toBeNull()
-    expect(g.onStage).toBe('reference')
+    expect(g.onStage).toBe('verdict')
     const waiting = g.state
     expect(g.wait(60_000).pass().pick(HARD).state).toBe(waiting)
     expect(g.start().left).toBe(10_000)
@@ -152,7 +152,9 @@ describe('scoring', () => {
     expect(g.left).toBeNull()
     expect(g.state.scores.A).toBe(0)
     expect(g.incorrect().state.scores.A).toBe(-8)
-    expect(g.onStage).toBe('reference')
+    expect(g.state.display.verdict).toEqual({ correct: false, who: 'Team A', points: -8 })
+    expect(g.onStage).toBe('verdict')
+    expect(g.start().onStage).toBe('board')
   })
 })
 
@@ -188,15 +190,16 @@ describe('ending', () => {
     }
     expect(g.r2.phase).toBe('round_ended')
     expect(g.r2.tiles.every((t) => t.locked)).toBe(true)
+    expect(g.onStage).toBe('verdict')
     expect(g.left).toBeNull()
     expect(g.state.scores).toEqual({ A: 30, B: 30, C: 30, D: 30 })
   })
 
-  it('returns to the reference image, and shows the final board only with the scores', () => {
+  it('returns to the reference image, with the leaderboard one press away', () => {
     const g = new Game().start().send({ type: 'R2_END' })
     expect(g.r2.phase).toBe('round_ended')
     expect(g.onStage).toBe('reference')
-    expect(g.scores(true).onStage).toBe('board')
+    expect(g.scores(true).onStage).toBe('scores')
     expect(g.scores(false).onStage).toBe('reference')
   })
 })

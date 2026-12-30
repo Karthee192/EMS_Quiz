@@ -66,8 +66,8 @@ export function ExchangeResult({ state }: { state: GameState }) {
             <h2 className="text-[5vh] leading-tight font-bold">
               {nomination === null ? 'No question nominated' : `Question ${nomination}`}
             </h2>
-            <Outcome team={selector} role="Selector" correct={selectorCorrect} points={points.selector} />
-            <Outcome team={responder} role="Responder" correct={responderCorrect} points={points.responder} />
+            <Outcome team={selector} role="Selector" correct={selectorCorrect} points={points.selector} order={i * 2} />
+            <Outcome team={responder} role="Responder" correct={responderCorrect} points={points.responder} order={i * 2 + 1} />
           </div>
         )
       })}
@@ -75,10 +75,20 @@ export function ExchangeResult({ state }: { state: GameState }) {
   )
 }
 
-function Outcome({ team, role, correct, points }: { team: TeamId; role: string; correct: boolean; points: number }) {
+interface OutcomeProps {
+  team: TeamId
+  role: string
+  correct: boolean
+  points: number
+  /** Blocks appear one after another in this order. */
+  order: number
+}
+
+function Outcome({ team, role, correct, points, order }: OutcomeProps) {
   return (
     <div
-      className={`flex items-center gap-[2vw] rounded-lg px-[2vw] text-white ${correct ? 'bg-available' : 'bg-urgent'}`}
+      style={{ animationDelay: `${order * 350}ms` }}
+      className={`flex animate-rise items-center gap-[2vw] rounded-lg px-[2vw] text-white ${correct ? 'bg-available' : 'bg-urgent'}`}
     >
       <p className="text-[min(16vh,9vw)] leading-none font-bold">{team}</p>
       <p className="flex-1 text-[min(4vh,2.2vw)] leading-tight">
