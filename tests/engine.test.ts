@@ -3,7 +3,7 @@ import { createSession, dispatch, getUndoTarget, replayStates, undo } from '../s
 import { getStandings } from '../src/engine/standings'
 import { createTimer, formatClock, getRemainingMs, getTimerStatus, pauseTimer, startTimer } from '../src/engine/timer'
 import type { GameAction, Session } from '../src/engine/types'
-import { parseManifest } from '../src/questions/manifest'
+import { parseManifest, questions } from '../src/questions/manifest'
 import { toCsv } from '../src/store/export'
 
 const T0 = 1_000_000
@@ -82,6 +82,9 @@ describe('data', () => {
     const lines = toCsv(undo(run([add('A', 5), add('B', -3, 'late, "judge" call')]), T0)).trim().split('\r\n')
     expect(lines[2]).toMatch(/,SCORE_ADJUST,Team B −3,"late, ""judge"" call",yes,0,-3,0,0,5,-3,0,0$/)
     expect(lines[3]).toMatch(/,UNDO,Undid #2: Team B −3,,,0,3,0,0,5,0,0,0$/)
+  })
+  it('every question has an answer image listed', () => {
+    expect(questions.filter((q) => !q.answerImagePath).map((q) => q.id)).toEqual([])
   })
   it('manifest errors name the entry', () => {
     const q = { id: 'R1Q1', round: 1, imagePath: 'x.png' }
